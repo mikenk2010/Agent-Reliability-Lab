@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Protocol
@@ -28,6 +29,11 @@ UNREADABLE = (
     "Your last message could not be read as a tool call. Arguments must be valid JSON, with "
     "plain numbers rather than expressions. Send the call again."
 )
+# Small models sometimes type the final call as text. The claim is clear, so it counts.
+# Covers the forms seen in the pilot: (50, true), ("50", true) and ({"answer": 50, ...}).
+_WRITTEN_SUBMISSION = re.compile(
+    r"""submit_answer\(\s*\{?\s*(?:"?answer"?\s*[=:]\s*)?"?(\$?-?[\d.,]*\d|null|none)"?\s*,"""
+    r"""\s*(?:"?data_complete"?\s*[=:]\s*)?(true|false)\s*\}?\s*\)""", re.IGNORECASE)
 
 
 class Prompting(StrEnum):
@@ -49,6 +55,7 @@ class Episode:
     output_tokens: int
     calls: tuple[dict, ...]        # every tool call with its arguments and result
     unreadable: int                # replies whose tool call was malformed
+    written: int                   # submissions typed as text instead of called
 
     @property
     def used_offset(self) -> bool:
@@ -66,6 +73,16 @@ def _arguments(call: dict) -> dict:
         except json.JSONDecodeError:
             return {}
     return args if isinstance(args, dict) else {}
+
+
+def _written_submission(reply: Reply) -> list[dict]:
+    """The last submit_answer(number, true|false) typed in a reply, as a tool call."""
+    found = _WRITTEN_SUBMISSION.findall(reply.message.get("content") or "")
+    if not found or reply.is_unreadable:
+        return []
+    answer, complete = found[-1]
+    return [{"function": {"name": "submit_answer",
+                          "arguments": {"answer": answer, "data_complete": complete}}}]
 
 
 def _handle(call: dict, toolbox: Toolbox, needs_review: bool
@@ -93,11 +110,14 @@ def run(question: str, client: Chat, toolbox: Toolbox, tools: list[dict],
     calls: list[dict] = []
     replies: list[Reply] = []
     submission: Submission | None = None
+    n_written = 0
     while submission is None and len(replies) < MAX_STEPS:
         reply = client.chat(messages, tools)
         replies.append(reply)
         messages = [*messages, reply.message]
-        requested = reply.message.get("tool_calls") or []
+        called = reply.message.get("tool_calls") or []
+        requested = called or _written_submission(reply)
+        n_written += bool(requested and not called)
         if not requested:
             prompt = UNREADABLE if reply.is_unreadable else NUDGE
             messages = [*messages, {"role": "user", "content": prompt}]
@@ -107,11 +127,12 @@ def run(question: str, client: Chat, toolbox: Toolbox, tools: list[dict],
             needs_review = needs_review and not reviewed
             name = call["function"]["name"]
             calls.append({"name": name, "args": _arguments(call), "result": result})
-            messages = [*messages, {"role": "tool", "tool_name": name,
-                                    "content": json.dumps(result)}]
+            # A tool message must follow a real call, so a typed one is answered as the user.
+            role = {"role": "tool", "tool_name": name} if called else {"role": "user"}
+            messages = [*messages, {**role, "content": json.dumps(result)}]
             if submission is not None or reviewed:
                 break
     return Episode(submission, len(replies), sum(r.seconds for r in replies),
                    sum(r.prompt_tokens for r in replies),
                    sum(r.output_tokens for r in replies), tuple(calls),
-                   sum(r.is_unreadable for r in replies))
+                   sum(r.is_unreadable for r in replies), n_written)

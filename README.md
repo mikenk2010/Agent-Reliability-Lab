@@ -42,7 +42,7 @@ make analyse   # writes every table and figure
 
 ## Deviations from the protocol
 
-All four were made before the first main-run episode.
+All five were made before the first main-run episode.
 
 1. **The protocol was written during the first pilot, not after it.** It was saved after 15 of that
    pilot's 44 episodes.
@@ -58,9 +58,13 @@ All four were made before the first main-run episode.
 4. **Malformed tool calls are now shown to the agent.** In that same question the agent found both
    counts and submitted `"answer": 76 - 52`. That is not valid JSON, so Ollama returned an empty
    message with no error, and the agent repeated itself until it ran out of turns. The harness now
-   recovers the text from the token log, tells the agent what was wrong, and counts it as
-   `unreadable_replies`. The same rule applies to every arm. The two failed attempts are kept in
-   `results/pilot/dropped-call`.
+   recovers the text from the token log where the engine offers one, tells the agent what was wrong,
+   and counts it as `unreadable_replies`. The same rule applies to every arm. The two failed attempts
+   are kept in `results/pilot/dropped-call`.
+5. **A final answer typed as text counts as a submission.** `qwen3:4b-instruct` often writes
+   `submit_answer(93, true)` in its reply instead of calling the tool, and repeats it when asked to
+   continue. The claim is explicit, so the harness accepts it in every arm and counts it as
+   `written_submissions`. Without this rule, correct answers were scored as unfinished.
 
 ## Data
 

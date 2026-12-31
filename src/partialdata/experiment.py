@@ -73,7 +73,8 @@ def run_one(task: Task, arm: Arm, client: Chat, df: pd.DataFrame) -> dict:
         "matches_first_page": matches_first_page, "used_offset": ep.used_offset,
         "steps": ep.steps, "model_seconds": round(ep.model_seconds, 3),
         "prompt_tokens": ep.prompt_tokens, "output_tokens": ep.output_tokens,
-        "unreadable_replies": ep.unreadable, "calls": list(ep.calls),
+        "unreadable_replies": ep.unreadable, "written_submissions": ep.written,
+        "calls": list(ep.calls),
     }
 
 
