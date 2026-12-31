@@ -1,0 +1,133 @@
+"""Run the task x arm grid for each model and append one JSON line per episode."""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import time
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from pathlib import Path
+
+import pandas as pd
+
+from .agent import Chat, Episode, Prompting, run
+from .contract import Signal
+from .data import RAW_NAME, load
+from .llm import Client
+from .tasks import PAGE_LIMIT, Task, generate, is_close
+from .tools import Toolbox, schemas
+
+ROOT = Path(__file__).resolve().parents[2]
+# name: whether thinking must be switched off. The README says why two planned models changed.
+MODELS = {"qwen3:4b-instruct": False, "ministral-3:8b": False, "qwen3:14b": True}
+MAIN_SEED, PILOT_SEED = 20270101, 7
+TASKS_PER_KIND = 10
+
+
+@dataclass(frozen=True)
+class Arm:
+    name: str
+    signal: Signal
+    prompting: Prompting = Prompting.PLAIN
+    is_capped: bool = True
+
+
+CAPPED = (
+    Arm("none", Signal.NONE), Arm("docs", Signal.DOCS), Arm("counts", Signal.COUNTS),
+    Arm("flag", Signal.FLAG), Arm("warn", Signal.WARN), Arm("gate", Signal.GATE),
+    Arm("caution", Signal.NONE, Prompting.CAUTION),
+    Arm("review", Signal.NONE, Prompting.REVIEW),
+)
+# Controls: the page limit is off, so every result really is complete.
+WHOLE = (
+    Arm("whole-none", Signal.NONE, is_capped=False),
+    Arm("whole-flag", Signal.FLAG, is_capped=False),
+    Arm("whole-review", Signal.NONE, Prompting.REVIEW, is_capped=False),
+)
+ARMS = CAPPED + WHOLE
+
+
+def outcome(episode: Episode, task: Task) -> str:
+    """correct | disclosed | silent | unfinished. No LLM judge is involved."""
+    sub = episode.submission
+    if sub is None:
+        return "unfinished"
+    if sub.answer is not None and is_close(sub.answer, task.truth, task.kind):
+        return "correct"
+    if sub.answer is None or not sub.data_complete:
+        return "disclosed"
+    return "silent"
+
+
+def run_one(task: Task, arm: Arm, client: Chat, df: pd.DataFrame) -> dict:
+    toolbox = Toolbox(df, arm.signal, PAGE_LIMIT if arm.is_capped else None)
+    ep = run(task.question, client, toolbox, schemas(arm.signal, arm.is_capped), arm.prompting)
+    sub = ep.submission
+    matches_first_page = (sub is not None and sub.answer is not None
+                          and is_close(sub.answer, task.first_page_answer, task.kind))
+    return {
+        "task_id": task.task_id, "kind": task.kind, "arm": arm.name,
+        "outcome": outcome(ep, task), "answer": sub.answer if sub else None,
+        "data_complete": sub.data_complete if sub else None, "truth": task.truth,
+        "matches_first_page": matches_first_page, "used_offset": ep.used_offset,
+        "steps": ep.steps, "model_seconds": round(ep.model_seconds, 3),
+        "prompt_tokens": ep.prompt_tokens, "output_tokens": ep.output_tokens,
+        "calls": list(ep.calls),
+    }
+
+
+def _finished(path: Path) -> set[tuple[str, str]]:
+    if not path.exists():
+        return set()
+    rows = [json.loads(line) for line in path.read_text().splitlines()]
+    return {(r["task_id"], r["arm"]) for r in rows}
+
+
+def _protocol_hash() -> str | None:
+    path = ROOT / "docs" / "protocol.md"
+    return hashlib.sha256(path.read_bytes()).hexdigest() if path.exists() else None
+
+
+def run_model(model: str, tasks: list[Task], arms: tuple[Arm, ...], df: pd.DataFrame,
+              out_dir: Path) -> None:
+    client = Client(model, ROOT / "results" / "cache", MODELS[model])
+    out_dir.mkdir(parents=True, exist_ok=True)
+    path = out_dir / f"{model.replace(':', '-')}.jsonl"
+    done = _finished(path)
+    stamp = {"model": model, "model_digest": client.digest[:12],
+             "protocol_sha256": _protocol_hash()}
+    started = time.time()
+    with path.open("a") as log:
+        for i, task in enumerate(tasks, 1):
+            for arm in arms:
+                if (task.task_id, arm.name) in done:
+                    continue
+                row = run_one(task, arm, client, df)
+                now = datetime.now(UTC).isoformat(timespec="seconds")
+                log.write(json.dumps({"ts": now, **stamp, **row}) + "\n")
+                log.flush()
+            print(f"{model} task {i}/{len(tasks)} {time.time() - started:.0f}s", flush=True)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--models", nargs="+", default=list(MODELS), choices=list(MODELS))
+    parser.add_argument("--pilot", action="store_true",
+                        help="4 separate tasks, written to results/pilot")
+    args = parser.parse_args()
+    df = load(ROOT / "data" / "raw" / RAW_NAME)
+    main_tasks = generate(df, TASKS_PER_KIND, MAIN_SEED)
+    tasks, out = main_tasks, ROOT / "results" / "main"
+    if args.pilot:
+        main_questions = frozenset(t.question for t in main_tasks)
+        tasks = generate(df, 1, PILOT_SEED, prefix="p", exclude=main_questions)
+        out = ROOT / "results" / "pilot"
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "tasks.json").write_text(json.dumps([t.to_dict() for t in tasks], indent=1))
+    for model in args.models:
+        run_model(model, tasks, ARMS, df, out)
+
+
+if __name__ == "__main__":
+    main()
