@@ -34,19 +34,40 @@ def test_repeat_request_is_served_from_cache_with_original_timing(ollama, tmp_pa
     assert (second.prompt_tokens, second.output_tokens) == (7, 3)
 
 
-@pytest.mark.parametrize(("message", "is_unreadable", "content"), [
-    ({"role": "assistant", "content": ""}, True, "<tool_call>{bad}"),
-    ({"role": "assistant", "content": "hi"}, False, "hi"),
-    ({"role": "assistant", "content": "", "tool_calls": [{"function": {}}]}, False, ""),
-])
-def test_text_of_a_dropped_call_is_recovered(ollama, tmp_path, monkeypatch, message,
-                                             is_unreadable, content):
-    tokens = [{"token": "<tool_call>"}, {"token": "{bad}"}]
-    monkeypatch.setattr(llm, "_post", lambda *_: {**RAW, "message": message, "logprobs": tokens})
+EMPTY = {**RAW, "message": {"role": "assistant", "content": ""}}
+
+
+def test_text_of_a_dropped_call_is_recovered_with_a_second_request(tmp_path, monkeypatch):
+    def post(_, body):
+        tokens = [{"token": "<tool_call>"}, {"token": "{bad}"}]
+        return {**EMPTY, "logprobs": tokens} if body.get("logprobs") else EMPTY
+    monkeypatch.setattr(llm, "model_digest", lambda _: "d")
+    monkeypatch.setattr(llm, "_post", post)
     client = llm.Client("m", tmp_path, supports_thinking=False)
     for reply in (client.chat([], []), client.chat([], [])):  # fresh, then cached
-        assert (reply.is_unreadable, reply.message["content"]) == (is_unreadable, content)
-    assert "logprobs" not in next(tmp_path.glob("*.json")).read_text()
+        assert reply.is_unreadable and reply.message["content"] == "<tool_call>{bad}"
+        assert reply.seconds == 1.5, "the recovery request is not the model's work"
+
+
+def test_dropped_call_stays_empty_when_the_engine_has_no_token_log(tmp_path, monkeypatch):
+    def post(_, body):
+        if body.get("logprobs"):
+            raise RuntimeError("logprobs is not supported with tools")
+        return EMPTY
+    monkeypatch.setattr(llm, "model_digest", lambda _: "d")
+    monkeypatch.setattr(llm, "_post", post)
+    reply = llm.Client("m", tmp_path, supports_thinking=False).chat([], [])
+    assert reply.is_unreadable and reply.message["content"] == ""
+
+
+@pytest.mark.parametrize("message", [
+    {"role": "assistant", "content": "hi"},
+    {"role": "assistant", "content": "", "tool_calls": [{"function": {}}]},
+])
+def test_readable_replies_are_not_requested_twice(ollama, tmp_path, monkeypatch, message):
+    monkeypatch.setitem(RAW, "message", message)
+    reply = llm.Client("m", tmp_path, supports_thinking=False).chat([], [])
+    assert not reply.is_unreadable and len(ollama) == 1 and "logprobs" not in ollama[0]
 
 
 def test_different_message_tools_or_model_misses_the_cache(ollama, tmp_path):
@@ -77,6 +98,23 @@ def test_server_error_keeps_the_reason(monkeypatch):
         raise urllib.error.HTTPError("u", 500, "x", {}, io.BytesIO(b"out of memory"))
     monkeypatch.setattr(llm.urllib.request, "urlopen", fail)
     with pytest.raises(RuntimeError, match="500.*out of memory"):
+        llm._post("/api/chat", {})
+
+
+def test_lost_connection_is_retried_then_reported(monkeypatch):
+    tries = []
+
+    def drop(*_, **__):
+        tries.append(1)
+        if len(tries) < 3:
+            raise TimeoutError("timed out")
+        return io.BytesIO(b'{"ok": true}')
+    monkeypatch.setattr(llm.urllib.request, "urlopen", drop)
+    monkeypatch.setattr(llm.time, "sleep", lambda _: None)
+    assert llm._post("/api/chat", {}) == {"ok": True}
+    monkeypatch.setattr(llm.urllib.request, "urlopen",
+                        lambda *_, **__: (_ for _ in ()).throw(urllib.error.URLError("refused")))
+    with pytest.raises(RuntimeError, match="3 attempts.*refused"):
         llm._post("/api/chat", {})
 
 

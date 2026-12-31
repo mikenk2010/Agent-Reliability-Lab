@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
@@ -11,6 +12,7 @@ from pathlib import Path
 OLLAMA_URL = "http://localhost:11434"
 OPTIONS = {"temperature": 0, "seed": 20270101, "num_ctx": 8192, "num_predict": 1024}
 TIMEOUT_S = 300
+ATTEMPTS, PAUSE_S = 3, 5
 
 
 @dataclass(frozen=True)
@@ -27,25 +29,35 @@ def _post(path: str, body: dict) -> dict:
     request = urllib.request.Request(
         OLLAMA_URL + path, data=json.dumps(body).encode(),
         headers={"Content-Type": "application/json"})
-    try:
-        with urllib.request.urlopen(request, timeout=TIMEOUT_S) as response:
-            return json.load(response)
-    except urllib.error.HTTPError as exc:
-        detail = exc.read().decode(errors="replace")[:300]
-        raise RuntimeError(f"Ollama returned {exc.code} for {path}: {detail}") from exc
+    problem: Exception | None = None
+    for _ in range(ATTEMPTS):
+        try:
+            with urllib.request.urlopen(request, timeout=TIMEOUT_S) as response:
+                return json.load(response)
+        except urllib.error.HTTPError as exc:
+            detail = exc.read().decode(errors="replace")[:300]
+            raise RuntimeError(f"Ollama returned {exc.code} for {path}: {detail}") from exc
+        except (TimeoutError, urllib.error.URLError) as exc:
+            problem = exc
+            time.sleep(PAUSE_S)
+    raise RuntimeError(f"No reply from Ollama after {ATTEMPTS} attempts: {problem}") from problem
 
 
-def _recover_dropped(raw: dict) -> dict:
-    """Keep the model's own words when Ollama drops a tool call it cannot parse.
+def _is_empty(message: dict) -> bool:
+    return not message.get("tool_calls") and not (message.get("content") or "").strip()
 
-    Ollama then returns an empty message and no error. The token log still has the text.
+
+def _dropped_text(body: dict) -> str:
+    """The model's own words when Ollama dropped a tool call it could not parse.
+
+    Ollama then returns an empty message and no error, but the token log has the text.
+    Some of its engines refuse a token log when tools are given, so it may stay unknown.
     """
-    rest = {k: v for k, v in raw.items() if k != "logprobs"}
-    message = raw["message"]
-    if message.get("tool_calls") or (message.get("content") or "").strip():
-        return rest
-    text = "".join(t["token"] for t in raw.get("logprobs") or [])
-    return {**rest, "message": {**message, "content": text}, "is_unreadable": True}
+    try:
+        raw = _post("/api/chat", {**body, "logprobs": True})
+    except RuntimeError:
+        return ""
+    return "".join(t["token"] for t in raw.get("logprobs") or [])
 
 
 def model_digest(model: str) -> str:
@@ -70,15 +82,17 @@ class Client:
 
     def chat(self, messages: list[dict], tools: list[dict]) -> Reply:
         body = {"model": self.model, "messages": messages, "tools": tools,
-                "stream": False, "options": OPTIONS, "keep_alive": "10m", "logprobs": True,
-                **self._extra}
+                "stream": False, "options": OPTIONS, "keep_alive": "10m", **self._extra}
         blob = json.dumps({"digest": self.digest, **body}, sort_keys=True)
         path = self._cache / f"{hashlib.sha256(blob.encode()).hexdigest()[:32]}.json"
         is_cached = path.exists()
         if is_cached:
             raw = json.loads(path.read_text())
         else:
-            raw = _recover_dropped(_post("/api/chat", body))
+            raw = _post("/api/chat", body)
+            if _is_empty(raw["message"]):
+                message = {**raw["message"], "content": _dropped_text(body)}
+                raw = {**raw, "message": message, "is_unreadable": True}
             path.write_text(json.dumps(raw))
         nanos = raw.get("prompt_eval_duration", 0) + raw.get("eval_duration", 0)
         return Reply(raw["message"], raw.get("prompt_eval_count", 0),

@@ -25,9 +25,27 @@ def parse(text: str) -> tuple[int, float] | None:
 
 
 def read() -> tuple[int, float] | None:
-    out = subprocess.run(["/usr/sbin/ioreg", "-rn", "AppleSmartBattery", "-w0"],
-                         capture_output=True, text=True, check=True, timeout=10).stdout
+    """One sample, or None if the sensor did not answer. A gap must not end a long run."""
+    try:
+        out = subprocess.run(["/usr/sbin/ioreg", "-rn", "AppleSmartBattery", "-w0"],
+                             capture_output=True, text=True, check=True, timeout=10).stdout
+    except subprocess.SubprocessError:
+        return None
     return parse(out)
+
+
+def log(out: Path, label: str, seconds: float) -> None:
+    """Append one line per sensor update until the time is up."""
+    if not out.exists():
+        out.write_text("sensor_time,watts,label\n")
+    deadline, last = time.time() + seconds, None
+    while time.time() < deadline:
+        sample = read()
+        if sample and sample[0] != last:
+            last = sample[0]
+            with out.open("a") as file:
+                file.write(f"{sample[0]},{sample[1]:.3f},{label}\n")
+        time.sleep(POLL_S)
 
 
 def main() -> None:
@@ -36,16 +54,7 @@ def main() -> None:
     parser.add_argument("--label", required=True, help="what the machine is doing")
     parser.add_argument("--seconds", type=float, default=float("inf"))
     args = parser.parse_args()
-    if not args.out.exists():
-        args.out.write_text("sensor_time,watts,label\n")
-    deadline, last = time.time() + args.seconds, None
-    while time.time() < deadline:
-        sample = read()
-        if sample and sample[0] != last:
-            last = sample[0]
-            with args.out.open("a") as log:
-                log.write(f"{sample[0]},{sample[1]:.3f},{args.label}\n")
-        time.sleep(POLL_S)
+    log(args.out, args.label, args.seconds)
 
 
 if __name__ == "__main__":
