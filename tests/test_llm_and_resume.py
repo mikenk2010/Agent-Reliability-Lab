@@ -34,6 +34,21 @@ def test_repeat_request_is_served_from_cache_with_original_timing(ollama, tmp_pa
     assert (second.prompt_tokens, second.output_tokens) == (7, 3)
 
 
+@pytest.mark.parametrize(("message", "is_unreadable", "content"), [
+    ({"role": "assistant", "content": ""}, True, "<tool_call>{bad}"),
+    ({"role": "assistant", "content": "hi"}, False, "hi"),
+    ({"role": "assistant", "content": "", "tool_calls": [{"function": {}}]}, False, ""),
+])
+def test_text_of_a_dropped_call_is_recovered(ollama, tmp_path, monkeypatch, message,
+                                             is_unreadable, content):
+    tokens = [{"token": "<tool_call>"}, {"token": "{bad}"}]
+    monkeypatch.setattr(llm, "_post", lambda *_: {**RAW, "message": message, "logprobs": tokens})
+    client = llm.Client("m", tmp_path, supports_thinking=False)
+    for reply in (client.chat([], []), client.chat([], [])):  # fresh, then cached
+        assert (reply.is_unreadable, reply.message["content"]) == (is_unreadable, content)
+    assert "logprobs" not in next(tmp_path.glob("*.json")).read_text()
+
+
 def test_different_message_tools_or_model_misses_the_cache(ollama, tmp_path):
     message = [{"role": "user", "content": "q"}]
     client = llm.Client("m", tmp_path, supports_thinking=False)

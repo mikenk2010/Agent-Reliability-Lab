@@ -42,7 +42,7 @@ make analyse   # writes every table and figure
 
 ## Deviations from the protocol
 
-All three were made before the first main-run episode.
+All four were made before the first main-run episode.
 
 1. **The protocol was written during the first pilot, not after it.** It was saved after 15 of that
    pilot's 44 episodes.
@@ -55,6 +55,12 @@ All three were made before the first main-run episode.
    combine the pages. In one pilot episode the agent alternated between page 1 and page 2 until it
    ran out of turns. It now ends "then pass every page's result_id together". The eight episodes run
    with the first wording are kept in `results/pilot/first-wording`.
+4. **Malformed tool calls are now shown to the agent.** In that same question the agent found both
+   counts and submitted `"answer": 76 - 52`. That is not valid JSON, so Ollama returned an empty
+   message with no error, and the agent repeated itself until it ran out of turns. The harness now
+   recovers the text from the token log, tells the agent what was wrong, and counts it as
+   `unreadable_replies`. The same rule applies to every arm. The two failed attempts are kept in
+   `results/pilot/dropped-call`.
 
 ## Data
 

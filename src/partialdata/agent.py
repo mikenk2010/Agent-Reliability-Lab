@@ -24,6 +24,10 @@ REVIEW = (
     "for missing or incomplete data and fix any problem. Then call submit_answer again."
 )
 NUDGE = "Continue by calling a tool. When you have the answer, call submit_answer."
+UNREADABLE = (
+    "Your last message could not be read as a tool call. Arguments must be valid JSON, with "
+    "plain numbers rather than expressions. Send the call again."
+)
 
 
 class Prompting(StrEnum):
@@ -44,6 +48,7 @@ class Episode:
     prompt_tokens: int
     output_tokens: int
     calls: tuple[dict, ...]        # every tool call with its arguments and result
+    unreadable: int                # replies whose tool call was malformed
 
     @property
     def used_offset(self) -> bool:
@@ -94,7 +99,8 @@ def run(question: str, client: Chat, toolbox: Toolbox, tools: list[dict],
         messages = [*messages, reply.message]
         requested = reply.message.get("tool_calls") or []
         if not requested:
-            messages = [*messages, {"role": "user", "content": NUDGE}]
+            prompt = UNREADABLE if reply.is_unreadable else NUDGE
+            messages = [*messages, {"role": "user", "content": prompt}]
             continue
         for call in requested:
             result, submission, reviewed = _handle(call, toolbox, needs_review)
@@ -107,4 +113,5 @@ def run(question: str, client: Chat, toolbox: Toolbox, tools: list[dict],
                 break
     return Episode(submission, len(replies), sum(r.seconds for r in replies),
                    sum(r.prompt_tokens for r in replies),
-                   sum(r.output_tokens for r in replies), tuple(calls))
+                   sum(r.output_tokens for r in replies), tuple(calls),
+                   sum(r.is_unreadable for r in replies))

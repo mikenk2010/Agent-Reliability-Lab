@@ -28,7 +28,7 @@ class Script:
         content = turn if isinstance(turn, str) else ""
         calls = [] if isinstance(turn, str) else turn
         return Reply({"role": "assistant", "content": content, "tool_calls": calls},
-                     10, 5, 0.5, False)
+                     10, 5, 0.5, False, is_unreadable=content.startswith("<tool_call>"))
 
 
 FIRST = [call("search_work_orders", asset="B")]
@@ -70,6 +70,16 @@ def test_text_only_reply_is_nudged(orders):
     script = Script("The answer is 50.", submit(50))
     run_one(TASK, ARMS[0], script, orders)
     assert "submit_answer" in script.seen[1][-1]["content"]
+
+
+def test_dropped_tool_call_is_reported_to_the_agent_and_counted(orders):
+    # Pilot: shown an empty turn instead of its own text, a model repeated the mistake 8 times.
+    sent = '<tool_call>{"name": "submit_answer", "arguments": {"answer": 76 - 52}}</tool_call>'
+    script = Script(FIRST, sent, submit(50))
+    row = run_one(TASK, ARMS[0], script, orders)
+    assert script.seen[2][-2]["content"] == sent
+    assert "plain numbers" in script.seen[2][-1]["content"]
+    assert row["unreadable_replies"] == 1
 
 
 def test_invalid_submission_can_be_corrected(orders):
