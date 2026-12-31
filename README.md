@@ -11,8 +11,13 @@ This study keeps the data, the question and the tools fixed and changes only **w
 about its own completeness**. It asks how explicit a tool must be before an agent (a) stops
 presenting a wrong total as fact, and (b) goes and gets the rest, and what each fix costs in energy.
 
-**Status: the harness is built and piloted. The main run (1,320 episodes) has not started.**
-Results will be added here whichever way they fall.
+**Status: the main run (1,320 episodes) started on 1 January 2027 and is in progress.** Its logs and
+results will be added when all three models are complete, whichever way they fall.
+
+![One question under three arms: with no signal the agent reports 45,583.08 as complete, with a flag it reports the same number as incomplete, and with a warning it loads all 141 rows and gets 146,194.92](docs/explorer.png)
+
+*One pilot question answered by `qwen3:14b` under three arms, shown in the episode explorer. The
+highlighted fields are the only thing that differs. The true total is AUD 146,194.92.*
 
 | Arm | What the agent sees |
 | --- | --- |
@@ -40,6 +45,31 @@ make main      # resumable
 make analyse   # writes every table and figure
 ```
 
+## Use it in your own tool
+
+[`contract.py`](src/partialdata/contract.py) is 84 lines with no dependencies. Describe the page you
+returned and merge the result into your tool's output:
+
+```python
+from partialdata.contract import Page, Signal, envelope
+
+page = Page(query="all invoices", offset=0, loaded=50, matched=120)
+return {"rows": rows, **envelope(page, Signal.WARN)}
+```
+
+`envelope` adds:
+
+```json
+{
+  "rows_loaded": 50,
+  "rows_matched": 120,
+  "complete": false,
+  "warning": "Partial result: 50 of 120 matching rows are loaded. Load the rest with offset=50, then pass every page's result_id together."
+}
+```
+
+[`examples/wrap_a_tool.py`](examples/wrap_a_tool.py) is a complete version you can run.
+
 ## Deviations from the protocol
 
 All five were made before the first main-run episode.
@@ -65,6 +95,16 @@ All five were made before the first main-run episode.
    `submit_answer(93, true)` in its reply instead of calling the tool, and repeats it when asked to
    continue. The claim is explicit, so the harness accepts it in every arm and counts it as
    `written_submissions`. Without this rule, correct answers were scored as unfinished.
+
+## Roadmap
+
+| Next | Question it answers | Done when |
+| --- | --- | --- |
+| **1. Losses the tool cannot see** | Rows lost before the tool counts them produce `complete: true` on partial data. Does a cross-check against a second total catch it? | Same grid with rows dropped upstream; silent rate reported per arm |
+| **2. MCP wrapper** | Can an existing MCP server get the signal without changing its tools? | A proxy that adds the contract to any paginated tool, tested on two public servers |
+| **3. Stale data** | Does an `as_of` date in the result change what agents claim, the way `complete` does? | A second protocol, fixed before its run |
+| **4. Cheapest sufficient signal** | Can the tool start with a flag and refuse only when the agent ignores it? | Energy per correct answer compared with always warning and always refusing |
+| **5. Wider coverage** | Do the results hold for other page sizes, datasets and larger models? | At least one non-maintenance dataset and one hosted model |
 
 ## Data
 
