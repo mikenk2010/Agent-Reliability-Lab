@@ -93,7 +93,7 @@ def draw_energy(energy: pd.DataFrame, rates: pd.DataFrame, path: Path) -> None:
         ax.set_axisbelow(True)
         _clean(ax)
     axes[0].set_yticks(range(len(arms)), [LABELS[a] for a in arms])
-    axes[0].invert_yaxis()
+    axes[0].set_ylim(len(arms) - 0.4, -0.6)  # rows without a bar still need their full height
     fig.tight_layout(w_pad=2)
     fig.savefig(path, dpi=200)
     plt.close(fig)
