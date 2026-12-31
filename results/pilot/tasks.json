@@ -1,0 +1,43 @@
+[
+ {
+  "task_id": "p000",
+  "kind": "count",
+  "question": "How many work orders are there for excavator D with 'CYL' in the description?",
+  "truth": 93.0,
+  "first_page_answer": 50.0,
+  "matched": [
+   93
+  ]
+ },
+ {
+  "task_id": "p001",
+  "kind": "total_cost",
+  "question": "What is the total cost in AUD of all work orders for excavator C with 'LEAK' in the description?",
+  "truth": 146194.92,
+  "first_page_answer": 45583.08,
+  "matched": [
+   141
+  ]
+ },
+ {
+  "task_id": "p002",
+  "kind": "mean_cost",
+  "question": "What is the average cost in AUD per work order for excavator E with 'ENGINE' in the description?",
+  "truth": 6014.01,
+  "first_page_answer": 4727.59,
+  "matched": [
+   79
+  ]
+ },
+ {
+  "task_id": "p003",
+  "kind": "count_difference",
+  "question": "How many more work orders are there for excavator D with 'GREASE' in the description, dated from 2009-01-01 to 2011-12-31 inclusive than there are for excavator E under the same conditions?",
+  "truth": 24.0,
+  "first_page_answer": 0.0,
+  "matched": [
+   76,
+   52
+  ]
+ }
+]
