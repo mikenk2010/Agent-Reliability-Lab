@@ -1,0 +1,15 @@
+outcome,contrast,difference,low,high,p_holm
+silent,docs - none,-0.0333,-0.075,0.0,0.2944
+silent,counts - none,-0.4333,-0.5083,-0.3583,0.0007
+silent,flag - counts,-0.1833,-0.2667,-0.1083,0.001
+silent,warn - flag,-0.0583,-0.125,0.0083,0.2944
+silent,gate - warn,-0.2083,-0.275,-0.1417,0.0007
+silent,caution - none,-0.1167,-0.175,-0.0583,0.0028
+silent,review - none,-0.0417,-0.075,-0.0083,0.1806
+correct,docs - none,0.0083,0.0,0.025,1.0
+correct,counts - none,0.0917,0.0417,0.15,0.0215
+correct,flag - counts,0.0167,-0.0333,0.0667,1.0
+correct,warn - flag,0.4583,0.3833,0.5333,0.0007
+correct,gate - warn,0.325,0.25,0.4,0.0007
+correct,caution - none,0.0,0.0,0.0,1.0
+correct,review - none,0.0,0.0,0.0,1.0

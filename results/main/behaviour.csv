@@ -1,0 +1,9 @@
+arm,asked_for_more,mean_steps,silent_equal_to_first_page
+none,0.0333,3.55,0.8421
+docs,0.1,3.8167,0.8455
+counts,0.075,3.4667,0.9839
+flag,0.1417,3.65,0.975
+warn,0.6667,4.8,0.8788
+gate,0.95,6.9083,0.0
+caution,0.15,4.125,0.88
+review,0.0917,5.0667,0.633

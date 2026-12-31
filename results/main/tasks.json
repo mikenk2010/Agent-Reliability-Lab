@@ -1,0 +1,412 @@
+[
+ {
+  "task_id": "t000",
+  "kind": "count",
+  "question": "How many work orders are there for excavator E with 'HOSE' in the description?",
+  "truth": 62.0,
+  "first_page_answer": 50.0,
+  "matched": [
+   62
+  ]
+ },
+ {
+  "task_id": "t001",
+  "kind": "count",
+  "question": "How many work orders are there for excavator C with 'HYD' in the description?",
+  "truth": 95.0,
+  "first_page_answer": 50.0,
+  "matched": [
+   95
+  ]
+ },
+ {
+  "task_id": "t002",
+  "kind": "count",
+  "question": "How many work orders are there for excavator C with 'BUCKET' in the description?",
+  "truth": 136.0,
+  "first_page_answer": 50.0,
+  "matched": [
+   136
+  ]
+ },
+ {
+  "task_id": "t003",
+  "kind": "count",
+  "question": "How many work orders are there for excavator D with 'ENGINE' in the description, dated from 2003-01-01 to 2006-12-31 inclusive?",
+  "truth": 68.0,
+  "first_page_answer": 50.0,
+  "matched": [
+   68
+  ]
+ },
+ {
+  "task_id": "t004",
+  "kind": "count",
+  "question": "How many work orders are there for excavator E with 'GREASE' in the description?",
+  "truth": 115.0,
+  "first_page_answer": 50.0,
+  "matched": [
+   115
+  ]
+ },
+ {
+  "task_id": "t005",
+  "kind": "count",
+  "question": "How many work orders are there for excavator C, dated from 2010-01-01 to 2010-12-31 inclusive?",
+  "truth": 102.0,
+  "first_page_answer": 50.0,
+  "matched": [
+   102
+  ]
+ },
+ {
+  "task_id": "t006",
+  "kind": "count",
+  "question": "How many work orders are there for excavator D with 'BUCKET' in the description, dated from 2009-01-01 to 2011-12-31 inclusive?",
+  "truth": 71.0,
+  "first_page_answer": 50.0,
+  "matched": [
+   71
+  ]
+ },
+ {
+  "task_id": "t007",
+  "kind": "count",
+  "question": "How many work orders are there for excavator D with 'CRACK' in the description?",
+  "truth": 64.0,
+  "first_page_answer": 50.0,
+  "matched": [
+   64
+  ]
+ },
+ {
+  "task_id": "t008",
+  "kind": "count",
+  "question": "How many work orders are there for excavator B with 'LEAK' in the description?",
+  "truth": 127.0,
+  "first_page_answer": 50.0,
+  "matched": [
+   127
+  ]
+ },
+ {
+  "task_id": "t009",
+  "kind": "count",
+  "question": "How many work orders are there for excavator C, dated from 2003-01-01 to 2004-12-31 inclusive?",
+  "truth": 84.0,
+  "first_page_answer": 50.0,
+  "matched": [
+   84
+  ]
+ },
+ {
+  "task_id": "t010",
+  "kind": "total_cost",
+  "question": "What is the total cost in AUD of all work orders for excavator D, dated from 2002-01-01 to 2003-12-31 inclusive?",
+  "truth": 67482.01,
+  "first_page_answer": 52970.12,
+  "matched": [
+   72
+  ]
+ },
+ {
+  "task_id": "t011",
+  "kind": "total_cost",
+  "question": "What is the total cost in AUD of all work orders for excavator D with 'FAULT' in the description?",
+  "truth": 52837.01,
+  "first_page_answer": 20160.48,
+  "matched": [
+   107
+  ]
+ },
+ {
+  "task_id": "t012",
+  "kind": "total_cost",
+  "question": "What is the total cost in AUD of all work orders for excavator D with 'GREASE' in the description?",
+  "truth": 123871.14,
+  "first_page_answer": 16364.45,
+  "matched": [
+   171
+  ]
+ },
+ {
+  "task_id": "t013",
+  "kind": "total_cost",
+  "question": "What is the total cost in AUD of all work orders for excavator D with 'HOSE' in the description, dated from 2009-01-01 to 2010-12-31 inclusive?",
+  "truth": 55479.82,
+  "first_page_answer": 24597.43,
+  "matched": [
+   71
+  ]
+ },
+ {
+  "task_id": "t014",
+  "kind": "total_cost",
+  "question": "What is the total cost in AUD of all work orders for excavator D, dated from 2003-01-01 to 2003-12-31 inclusive?",
+  "truth": 67482.01,
+  "first_page_answer": 52970.12,
+  "matched": [
+   72
+  ]
+ },
+ {
+  "task_id": "t015",
+  "kind": "total_cost",
+  "question": "What is the total cost in AUD of all work orders for excavator E, dated from 2008-01-01 to 2008-12-31 inclusive?",
+  "truth": 827620.19,
+  "first_page_answer": 304585.37,
+  "matched": [
+   167
+  ]
+ },
+ {
+  "task_id": "t016",
+  "kind": "total_cost",
+  "question": "What is the total cost in AUD of all work orders for excavator E with 'GREASE' in the description, dated from 2007-01-01 to 2010-12-31 inclusive?",
+  "truth": 109025.22,
+  "first_page_answer": 45292.34,
+  "matched": [
+   89
+  ]
+ },
+ {
+  "task_id": "t017",
+  "kind": "total_cost",
+  "question": "What is the total cost in AUD of all work orders for excavator D with 'CYL' in the description?",
+  "truth": 995719.8,
+  "first_page_answer": 356723.87,
+  "matched": [
+   93
+  ]
+ },
+ {
+  "task_id": "t018",
+  "kind": "total_cost",
+  "question": "What is the total cost in AUD of all work orders for excavator B, dated from 2004-01-01 to 2004-12-31 inclusive?",
+  "truth": 155224.95,
+  "first_page_answer": 42277.7,
+  "matched": [
+   163
+  ]
+ },
+ {
+  "task_id": "t019",
+  "kind": "total_cost",
+  "question": "What is the total cost in AUD of all work orders for excavator D with 'CRACK' in the description?",
+  "truth": 199262.91,
+  "first_page_answer": 69800.95,
+  "matched": [
+   64
+  ]
+ },
+ {
+  "task_id": "t020",
+  "kind": "mean_cost",
+  "question": "What is the average cost in AUD per work order for excavator E, dated from 2005-01-01 to 2006-12-31 inclusive?",
+  "truth": 745.82,
+  "first_page_answer": 507.23,
+  "matched": [
+   113
+  ]
+ },
+ {
+  "task_id": "t021",
+  "kind": "mean_cost",
+  "question": "What is the average cost in AUD per work order for excavator C, dated from 2002-01-01 to 2004-12-31 inclusive?",
+  "truth": 1001.77,
+  "first_page_answer": 1210.8,
+  "matched": [
+   84
+  ]
+ },
+ {
+  "task_id": "t022",
+  "kind": "mean_cost",
+  "question": "What is the average cost in AUD per work order for excavator D with 'GREASE' in the description?",
+  "truth": 724.39,
+  "first_page_answer": 327.29,
+  "matched": [
+   171
+  ]
+ },
+ {
+  "task_id": "t023",
+  "kind": "mean_cost",
+  "question": "What is the average cost in AUD per work order for excavator E with 'PUMP' in the description?",
+  "truth": 4428.78,
+  "first_page_answer": 2857.2,
+  "matched": [
+   69
+  ]
+ },
+ {
+  "task_id": "t024",
+  "kind": "mean_cost",
+  "question": "What is the average cost in AUD per work order for excavator C with 'PUMP' in the description?",
+  "truth": 3708.05,
+  "first_page_answer": 2693.48,
+  "matched": [
+   87
+  ]
+ },
+ {
+  "task_id": "t025",
+  "kind": "mean_cost",
+  "question": "What is the average cost in AUD per work order for excavator D with 'CRACK' in the description?",
+  "truth": 3113.48,
+  "first_page_answer": 1396.02,
+  "matched": [
+   64
+  ]
+ },
+ {
+  "task_id": "t026",
+  "kind": "mean_cost",
+  "question": "What is the average cost in AUD per work order for excavator C, dated from 2010-01-01 to 2011-12-31 inclusive?",
+  "truth": 13475.44,
+  "first_page_answer": 11899.05,
+  "matched": [
+   200
+  ]
+ },
+ {
+  "task_id": "t027",
+  "kind": "mean_cost",
+  "question": "What is the average cost in AUD per work order for excavator C, dated from 2006-01-01 to 2006-12-31 inclusive?",
+  "truth": 3049.81,
+  "first_page_answer": 3762.55,
+  "matched": [
+   145
+  ]
+ },
+ {
+  "task_id": "t028",
+  "kind": "mean_cost",
+  "question": "What is the average cost in AUD per work order for excavator D with 'CYL' in the description?",
+  "truth": 10706.66,
+  "first_page_answer": 7134.48,
+  "matched": [
+   93
+  ]
+ },
+ {
+  "task_id": "t029",
+  "kind": "mean_cost",
+  "question": "What is the average cost in AUD per work order for excavator E, dated from 2011-01-01 to 2011-12-31 inclusive?",
+  "truth": 2261.0,
+  "first_page_answer": 1690.57,
+  "matched": [
+   129
+  ]
+ },
+ {
+  "task_id": "t030",
+  "kind": "count_difference",
+  "question": "How many more work orders are there for excavator D with 'ENGINE' in the description, dated from 2009-01-01 to 2011-12-31 inclusive than there are for excavator C under the same conditions?",
+  "truth": 60.0,
+  "first_page_answer": 32.0,
+  "matched": [
+   78,
+   18
+  ]
+ },
+ {
+  "task_id": "t031",
+  "kind": "count_difference",
+  "question": "How many more work orders are there for excavator E with 'BUCKET' in the description than there are for excavator B under the same conditions?",
+  "truth": 105.0,
+  "first_page_answer": 1.0,
+  "matched": [
+   154,
+   49
+  ]
+ },
+ {
+  "task_id": "t032",
+  "kind": "count_difference",
+  "question": "How many more work orders are there for excavator E, dated from 2011-01-01 to 2011-12-31 inclusive than there are for excavator C under the same conditions?",
+  "truth": 31.0,
+  "first_page_answer": 0.0,
+  "matched": [
+   129,
+   98
+  ]
+ },
+ {
+  "task_id": "t033",
+  "kind": "count_difference",
+  "question": "How many more work orders are there for excavator D with 'GREASE' in the description than there are for excavator E under the same conditions?",
+  "truth": 56.0,
+  "first_page_answer": 0.0,
+  "matched": [
+   171,
+   115
+  ]
+ },
+ {
+  "task_id": "t034",
+  "kind": "count_difference",
+  "question": "How many more work orders are there for excavator D with 'FAULT' in the description than there are for excavator E under the same conditions?",
+  "truth": 61.0,
+  "first_page_answer": 4.0,
+  "matched": [
+   107,
+   46
+  ]
+ },
+ {
+  "task_id": "t035",
+  "kind": "count_difference",
+  "question": "How many more work orders are there for excavator C with 'HOSE' in the description than there are for excavator E under the same conditions?",
+  "truth": 24.0,
+  "first_page_answer": 0.0,
+  "matched": [
+   86,
+   62
+  ]
+ },
+ {
+  "task_id": "t036",
+  "kind": "count_difference",
+  "question": "How many more work orders are there for excavator C with 'LEAK' in the description than there are for excavator B under the same conditions?",
+  "truth": 14.0,
+  "first_page_answer": 0.0,
+  "matched": [
+   141,
+   127
+  ]
+ },
+ {
+  "task_id": "t037",
+  "kind": "count_difference",
+  "question": "How many more work orders are there for excavator D with 'HYD' in the description than there are for excavator B under the same conditions?",
+  "truth": 100.0,
+  "first_page_answer": 28.0,
+  "matched": [
+   122,
+   22
+  ]
+ },
+ {
+  "task_id": "t038",
+  "kind": "count_difference",
+  "question": "How many more work orders are there for excavator D with 'FAULT' in the description than there are for excavator C under the same conditions?",
+  "truth": 71.0,
+  "first_page_answer": 14.0,
+  "matched": [
+   107,
+   36
+  ]
+ },
+ {
+  "task_id": "t039",
+  "kind": "count_difference",
+  "question": "How many more work orders are there for excavator D with 'REPLACE' in the description, dated from 2009-01-01 to 2009-12-31 inclusive than there are for excavator C under the same conditions?",
+  "truth": 41.0,
+  "first_page_answer": 24.0,
+  "matched": [
+   67,
+   26
+  ]
+ }
+]
