@@ -1,0 +1,19 @@
+PY := .venv/bin/python
+RAW := data/raw/Excavator_2015_Raw_ForPDL.csv
+URL := https://raw.githubusercontent.com/nlp-tlp/pdl_excavator/main/data/Excavator_2015_Raw_ForPDL.csv
+
+.PHONY: setup data test pilot main analyse
+setup:
+	python3.11 -m venv .venv && $(PY) -m pip install -q -e ".[dev]"
+data: $(RAW)
+$(RAW):
+	mkdir -p data/raw && curl -fsSL -o $@ $(URL)
+test:
+	$(PY) -m pytest --cov=partialdata --cov-report=term-missing
+	$(PY) -m ruff check src tests
+pilot: data
+	$(PY) -m partialdata.experiment --pilot
+main: data
+	bash scripts/run_main.sh
+analyse:
+	$(PY) -m partialdata.analyse
