@@ -17,3 +17,4 @@ main: data
 	bash scripts/run_main.sh
 analyse:
 	$(PY) -m partialdata.analyse
+	$(PY) -m partialdata.report

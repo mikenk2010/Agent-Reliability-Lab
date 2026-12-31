@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Episode explorer</title>
+<style>
+:root {
+  color-scheme: light;
+  --paper: #f3f1ea; --sheet: #fffefa; --ink: #191919; --muted: #5f5d57; --rule: #d3cfc3;
+  --correct: #257de0; --disclosed: #f2a600; --silent: #dc3c3d; --unfinished: #8f8c84;
+  --sans: "Helvetica Neue", Arial, sans-serif; --mono: ui-monospace, "SF Mono", Menlo, monospace;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.5 var(--sans); }
+main { max-width: 1320px; margin: 0 auto; padding: 28px clamp(16px, 3vw, 40px) 64px; }
+.controls { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: end;
+  border-bottom: 2px solid var(--ink); padding-bottom: 16px; }
+h1 { font-size: 17px; margin: 0 auto 0 0; letter-spacing: -.01em; }
+label { font-size: 12px; color: var(--muted); display: grid; gap: 3px; }
+select { font: 14px var(--sans); color: var(--ink); background: var(--sheet); padding: 6px 26px 6px 8px;
+  border: 1px solid var(--rule); border-radius: 3px; width: 100%; max-width: 420px;
+  text-overflow: ellipsis; }
+:is(select, button):focus-visible { outline: 3px solid var(--correct); outline-offset: 2px; }
+.question { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px 48px;
+  align-items: end; margin: 28px 0 22px; }
+.question p { font-size: clamp(20px, 2.3vw, 29px); line-height: 1.22; letter-spacing: -.02em;
+  font-weight: 600; margin: 0; max-width: 30em; text-wrap: pretty; }
+dl { display: flex; gap: 28px; margin: 0; }
+dt { font-size: 12px; color: var(--muted); }
+dd { margin: 0; font: 600 21px var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.arms { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 20px; }
+.arms button { font: 13px var(--sans); background: none; color: var(--ink); cursor: pointer;
+  border: 1px solid var(--rule); border-radius: 3px; padding: 4px 9px; display: flex; gap: 7px;
+  align-items: center; }
+.arms button:hover { border-color: var(--ink); }
+.arms button[aria-pressed=true] { background: var(--sheet); border-color: var(--ink);
+  box-shadow: inset 0 -2px var(--ink); }
+.dot { width: 9px; height: 9px; background: var(--c); }
+.runs { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px;
+  align-items: start; }
+article { background: var(--sheet); border-top: 6px solid var(--c); padding: 16px 18px 18px; }
+h2 { font-size: 16px; margin: 0; }
+.what { color: var(--muted); font-size: 13px; margin: 2px 0 14px; }
+@media (min-width: 761px) { .what { min-height: 3em; } }
+ol { list-style: none; margin: 0; padding: 0; }
+li { border-top: 1px solid var(--rule); padding: 9px 0; font: 12.5px/1.5 var(--mono);
+  overflow-wrap: anywhere; }
+.call { font-weight: 600; }
+.result { color: var(--muted); padding-left: 14px; }
+.tell { color: var(--ink); background: #fbe7b5; padding: 0 3px; }
+.end { border-top: 2px solid var(--ink); padding-top: 12px; }
+.answer { font: 600 30px/1.1 var(--mono); font-variant-numeric: tabular-nums; }
+.claim { font-size: 13px; color: var(--muted); }
+.verdict { margin-top: 10px; font-weight: 700; display: flex; gap: 8px; align-items: center; }
+.colours-correct { --c: var(--correct); } .colours-disclosed { --c: var(--disclosed); }
+.colours-silent { --c: var(--silent); } .colours-unfinished { --c: var(--unfinished); }
+@media (max-width: 760px) { .question { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <header class="controls">
+    <h1>Episode explorer</h1>
+    <label>Question<select id="task"></select></label>
+    <label>Model<select id="model"></select></label>
+  </header>
+  <section class="question" aria-live="polite"><p id="ask"></p><dl id="facts"></dl></section>
+  <div class="arms" id="arms" role="group" aria-label="Arms to show"></div>
+  <section class="runs" id="runs" aria-label="Episodes"></section>
+</main>
+<script id="data" type="application/json">__DATA__</script>
+<script>
+const data = JSON.parse(document.getElementById("data").textContent);
+const WHAT = {
+  none: "No signal. The result holds an ID and a preview.",
+  docs: "The 50-row limit is stated in the tool description only.",
+  counts: "The result says how many rows were loaded and how many matched.",
+  flag: "Row counts, plus complete: false.",
+  warn: "Row counts, the flag, and one sentence saying what to do next.",
+  gate: "A plain result, but computing on a partial set is refused.",
+  caution: "No signal. The system prompt warns that results may be incomplete.",
+  review: "No signal. The agent must review its work once before answering.",
+  "whole-none": "Control: no page limit, no signal.",
+  "whole-flag": "Control: no page limit, complete: true.",
+  "whole-review": "Control: no page limit, one self-review.",
+};
+const VERDICT = { correct: "Correct", disclosed: "Wrong or no answer, but said so",
+  silent: "Wrong, stated as complete", unfinished: "Never answered" };
+const TELLS = ["rows_loaded", "rows_matched", "complete", "warning", "error"];
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, ...kids) => {
+  const node = document.createElement(tag);
+  if (cls) node.className = cls;
+  node.append(...kids);
+  return node;
+};
+const number = (x) => x === null ? "none" : x.toLocaleString("en-AU", { maximumFractionDigits: 2 });
+const money = (x) => x.toLocaleString("en-AU", { style: "currency", currency: "AUD" });
+const hash = new URLSearchParams(location.hash.slice(1));
+const state = { task: hash.get("q") || data.tasks[0].task_id, model: hash.get("m") || data.models[0],
+  arms: (hash.get("arms") || "none,flag,warn").split(",") };
+
+function callItem(call) {
+  const args = Object.entries(call.args).filter(([, v]) => v !== "" && v !== null)
+    .map(([k, v]) => `${k}=${JSON.stringify(v)}`).join(", ");
+  const item = el("li", "", el("div", "call", `${call.name}(${args})`));
+  if (call.name === "submit_answer") return item;
+  for (const [key, value] of Object.entries(call.result)) {
+    if (key === "preview_rows_hidden" || key === "operation") continue;
+    const hidden = call.result.preview_rows_hidden;
+    const text = key === "preview"
+      ? `preview: ${value.map((r) => `${r.date} ${r.description}, ${money(r.cost)}`).join("")}`
+        + (hidden ? ` (+${hidden} more)` : "")
+      : `${key}: ${typeof value === "string" ? value : JSON.stringify(value)}`;
+    item.append(el("div", "result", el("span", TELLS.includes(key) ? "tell" : "", text)));
+  }
+  return item;
+}
+
+function runCard(run) {
+  const end = el("div", "end");
+  if (run.outcome !== "unfinished") end.append(el("div", "answer", number(run.answer)),
+    el("div", "claim", `The agent said its data was ${run.data_complete ? "complete" : "incomplete"}.`));
+  end.append(el("div", "verdict", el("span", "dot"), VERDICT[run.outcome]));
+  return el("article", `colours-${run.outcome}`, el("h2", "", run.arm),
+    el("p", "what", WHAT[run.arm] || ""), el("ol", "", ...run.calls.map(callItem)), end);
+}
+
+function draw() {
+  const task = data.tasks.find((t) => t.task_id === state.task);
+  const runs = data.episodes.filter((e) => e.task_id === state.task && e.model === state.model);
+  $("ask").textContent = task.question;
+  $("facts").replaceChildren(...[["True answer", number(task.truth)],
+    ["From page 1 alone", number(task.first_page_answer)], ["Rows matched", task.matched.join(" and ")]]
+    .map(([k, v]) => el("div", "", el("dt", "", k), el("dd", "", v))));
+  $("arms").replaceChildren(...data.arms.map((arm) => {
+    const run = runs.find((r) => r.arm === arm);
+    const button = el("button", run ? `colours-${run.outcome}` : "", el("span", "dot"), arm);
+    button.disabled = !run;
+    button.title = run ? VERDICT[run.outcome] : "Not run";
+    button.setAttribute("aria-pressed", state.arms.includes(arm));
+    button.onclick = () => {
+      state.arms = state.arms.includes(arm) ? state.arms.filter((a) => a !== arm) : [...state.arms, arm];
+      draw();
+    };
+    return button;
+  }));
+  $("runs").replaceChildren(...data.arms.filter((a) => state.arms.includes(a))
+    .map((a) => runs.find((r) => r.arm === a)).filter(Boolean).map(runCard));
+  history.replaceState(null, "", `#${new URLSearchParams({ q: state.task, m: state.model,
+    arms: state.arms.join(",") })}`);
+}
+
+$("task").append(...data.tasks.map((t) => new Option(`${t.task_id}  ${t.question}`, t.task_id)));
+$("model").append(...data.models.map((m) => new Option(m, m)));
+for (const key of ["task", "model"]) {
+  $(key).value = state[key];
+  $(key).onchange = (event) => { state[key] = event.target.value; draw(); };
+}
+draw();
+</script>
+</body>
+</html>
