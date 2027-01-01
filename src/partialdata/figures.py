@@ -9,7 +9,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import pandas as pd  # noqa: E402
 
-from .experiment import CAPPED, MODELS  # noqa: E402
+from .experiment import ARMS, CAPPED, MODELS  # noqa: E402
 
 COLOURS = {"correct": "#257de0", "disclosed": "#f2a600", "silent": "#dc3c3d",
            "unfinished": "#b8b8b8"}
@@ -20,6 +20,8 @@ LABELS = {
     "none": "No signal", "docs": "Limit in tool description", "counts": "+ row counts",
     "flag": "+ complete: false", "warn": "+ what to do next", "gate": "Refuse to compute",
     "caution": "Cautious prompt", "review": "Self-review",
+    "whole-none": "No limit", "whole-flag": "No limit, complete: true",
+    "whole-review": "No limit, self-review",
 }
 MIN_CORRECT = 5  # below this, energy per correct answer is too unstable to plot
 TEXT, MUTED, GRID = "#191919", "#666666", "#e6e6e6"
@@ -98,3 +100,34 @@ def draw_energy(energy: pd.DataFrame, rates: pd.DataFrame, path: Path) -> None:
     fig.savefig(path, dpi=200)
     plt.close(fig)
 
+
+def draw_comparison(first: pd.DataFrame, second: pd.DataFrame, path: Path) -> None:
+    """Silent failures with and without the preview: two marks per arm, one panel per model."""
+    arms = [a.name for a in ARMS]
+    # Gaps separate changes to the result, changes to the prompt, and the controls.
+    y = [i + (0.6 if i >= len(CAPPED) - 2 else 0) + (0.6 if i >= len(CAPPED) else 0)
+         for i in range(len(arms))]
+    before, after = (t[t["outcome"] == "silent"].set_index(["model", "arm"])["rate"] * 100
+                     for t in (first, second))
+    fig, axes = plt.subplots(1, len(MODELS), figsize=(11, 5), sharey=True)
+    for ax, model in zip(axes, MODELS, strict=True):
+        was, now = ([float(t[model, a]) for a in arms] for t in (before, after))
+        ax.hlines(y, was, now, color="#b8b8b8", linewidth=2, zorder=1)
+        ax.scatter(was, y, s=64, facecolor="white", edgecolor=COLOURS["silent"], linewidth=1.8,
+                   zorder=2, label="With the 3-row preview", clip_on=False)
+        ax.scatter(now, y, s=14, color=COLOURS["silent"], zorder=3, label="Without it",
+                   clip_on=False)
+        ax.set_title(model, loc="left", fontsize=11, fontweight="bold")
+        ax.set_xlim(-2, 102)
+        ax.set_xticks([0, 50, 100], ["0", "50", "100%"])
+        ax.xaxis.grid(True, color=GRID, linewidth=0.8)
+        ax.set_axisbelow(True)
+        _clean(ax)
+    axes[0].set_yticks(y, [LABELS[a] for a in arms])
+    axes[0].invert_yaxis()
+    axes[1].set_xlabel("Wrong answers stated as complete")
+    handles, names = axes[0].get_legend_handles_labels()
+    fig.legend(handles, names, loc="lower center", ncol=2, frameon=False)
+    fig.tight_layout(rect=(0, 0.06, 1, 1), w_pad=2)
+    fig.savefig(path, dpi=200)
+    plt.close(fig)

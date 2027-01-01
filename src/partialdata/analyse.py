@@ -124,42 +124,67 @@ def _percent(p: float, low: float, high: float) -> str:
     return f"{100 * p:.0f}% [{100 * low:.0f}, {100 * high:.0f}]"
 
 
-def tables(pool: pd.DataFrame, diff: pd.DataFrame, by_model: pd.DataFrame,
-           joules: pd.DataFrame, how: pd.DataFrame) -> str:
-    """Markdown tables, in arm order."""
+def outcome_table(pool: pd.DataFrame) -> list[str]:
     lines = ["## Outcomes pooled over models (95% task-bootstrap interval)", "",
              "| Arm | Correct | Disclosed | Silent | Unfinished |", "| --- | --- | --- | --- | --- |"]
     for arm in ARMS:
         cells = [_percent(*pool[(pool["arm"] == arm.name) & (pool["outcome"] == o)]
                           [["rate", "low", "high"]].iloc[0]) for o in OUTCOMES]
         lines.append(f"| {arm.name} | " + " | ".join(cells) + " |")
-    lines += ["", "## Planned contrasts (percentage points)", "",
-              "| Outcome | Contrast | Difference | Holm p |", "| --- | --- | --- | --- |"]
+    return lines
+
+
+def contrast_table(diff: pd.DataFrame) -> list[str]:
+    lines = ["## Planned contrasts (percentage points)", "",
+             "| Outcome | Contrast | Difference | Holm p |", "| --- | --- | --- | --- |"]
     for r in diff.itertuples():
         lines.append(f"| {r.outcome} | {r.contrast} | {100 * r.difference:+.0f} "
                      f"[{100 * r.low:+.0f}, {100 * r.high:+.0f}] | {r.p_holm:.4f} |")
-    lines += ["", "## By model: silent / correct, of 40 tasks", "",
-              "| Arm | " + " | ".join(MODELS) + " |", "| --- |" + " --- |" * len(MODELS)]
+    return lines
+
+
+def model_table(by_model: pd.DataFrame) -> list[str]:
+    lines = ["## By model: silent / correct, of 40 tasks", "",
+             "| Arm | " + " | ".join(MODELS) + " |", "| --- |" + " --- |" * len(MODELS)]
     hits = by_model.set_index(["model", "arm", "outcome"])["hits"]
     for arm in ARMS:
         cells = [f"{hits[m, arm.name, 'silent']} / {hits[m, arm.name, 'correct']}"
                  for m in MODELS]
         lines.append(f"| {arm.name} | " + " | ".join(cells) + " |")
-    lines += ["", "## Energy above idle: joules per episode / per correct answer", "",
-              "| Arm | " + " | ".join(MODELS) + " |", "| --- |" + " --- |" * len(MODELS)]
+    return lines
+
+
+def energy_table(joules: pd.DataFrame) -> list[str]:
+    lines = ["## Energy above idle: joules per episode / per correct answer", "",
+             "| Arm | " + " | ".join(MODELS) + " |", "| --- |" + " --- |" * len(MODELS)]
     j = joules.set_index(["model", "arm"])
     for arm in ARMS:
         cells = [f"{j.loc[(m, arm.name), 'joules_per_episode']:.0f} / "
                  f"{j.loc[(m, arm.name), 'joules_per_correct']:.0f}" for m in MODELS]
         lines.append(f"| {arm.name} | " + " | ".join(cells).replace("inf", "none correct") + " |")
-    lines += ["", "## Behaviour on capped tasks, pooled", "",
-              "| Arm | Asked for a later page | Mean model turns | Silent answers equal to page 1 |",
-              "| --- | --- | --- | --- |"]
+    return lines
+
+
+def behaviour_table(how: pd.DataFrame) -> list[str]:
+    lines = ["## Behaviour on capped tasks, pooled", "",
+             "| Arm | Asked for a later page | Mean model turns | Silent answers equal to page 1 |",
+             "| --- | --- | --- | --- |"]
     for r in how.itertuples():
         same = "-" if pd.isna(r.silent_equal_to_first_page) else (
             f"{100 * r.silent_equal_to_first_page:.0f}%")
         lines.append(f"| {r.arm} | {100 * r.asked_for_more:.0f}% | {r.mean_steps:.1f} | {same} |")
-    return "\n".join(lines) + "\n"
+    return lines
+
+
+def join_tables(*parts: list[str]) -> str:
+    return "\n\n".join("\n".join(p) for p in parts) + "\n"
+
+
+def tables(pool: pd.DataFrame, diff: pd.DataFrame, by_model: pd.DataFrame,
+           joules: pd.DataFrame, how: pd.DataFrame) -> str:
+    """Markdown tables, in arm order."""
+    return join_tables(outcome_table(pool), contrast_table(diff), model_table(by_model),
+                       energy_table(joules), behaviour_table(how))
 
 
 def main() -> None:
