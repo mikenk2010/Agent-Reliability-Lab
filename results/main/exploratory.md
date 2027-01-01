@@ -20,6 +20,16 @@ Each cell: equal to page 1 / equal to the 3-row preview / other.
 | whole-flag | - | 0 / 1 / 1 | - |
 | whole-review | 0 / 17 / 0 | 1 / 14 / 4 | 0 / 3 / 3 |
 
+## Later pages loaded before a silent failure
+
+"All" means every matching row was loaded and the wrong pages were then combined.
+
+| Arm | Silent failures | None | Some | All |
+| --- | --- | --- | --- | --- |
+| counts | 62 | 61 | 0 | 1 |
+| flag | 40 | 39 | 0 | 1 |
+| warn | 33 | 29 | 3 | 1 |
+
 ## Correct answers by question type, of 10 each
 
 | Model | Question type | flag | warn | gate |

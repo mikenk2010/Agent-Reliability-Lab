@@ -24,3 +24,5 @@ no-preview: data
 	$(PY) -m partialdata.experiment --study no-preview
 compare:
 	$(PY) -m partialdata.compare
+	$(PY) -m partialdata.exploratory --results results/no-preview
+	$(PY) -m partialdata.report --results results/no-preview --out docs/explorer-no-preview.html

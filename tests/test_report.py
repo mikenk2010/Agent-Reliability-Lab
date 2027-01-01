@@ -41,3 +41,9 @@ def test_render_loads_nothing_from_the_network():
     html = render([EPISODE], [TASK])
     assert not re.search(r'(src|href)="https?://', html.replace('<a href="https://github.com', ""))
     assert "__DATA__" not in html
+
+
+def test_render_says_whether_the_study_showed_a_preview():
+    plain = {**EPISODE, "calls": EPISODE["calls"][1:]}
+    assert embedded(render([EPISODE], [TASK]))["has_preview"] is True
+    assert embedded(render([plain], [TASK]))["has_preview"] is False

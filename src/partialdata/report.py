@@ -28,6 +28,7 @@ def render(episodes: list[dict], tasks: list[dict]) -> str:
     seen = {e["model"] for e in episodes}
     data = {"arms": [a.name for a in ARMS], "tasks": tasks,
             "models": [m for m in MODELS if m in seen] + sorted(seen - set(MODELS)),
+            "has_preview": any("preview" in c["result"] for e in episodes for c in e["calls"]),
             "episodes": [slim(e) for e in episodes]}
     # "<\/" is the same JSON string but cannot end the surrounding script element.
     blob = json.dumps(data, separators=(",", ":")).replace("</", "<\\/")

@@ -73,7 +73,8 @@ li { border-top: 1px solid var(--rule); padding: 9px 0; font: 12.5px/1.5 var(--m
 <script>
 const data = JSON.parse(document.getElementById("data").textContent);
 const WHAT = {
-  none: "No signal. The result holds an ID and a preview.",
+  none: data.has_preview ? "No signal. The result holds an ID and a preview."
+    : "No signal. The result holds an ID only.",
   docs: "The 50-row limit is stated in the tool description only.",
   counts: "The result says how many rows were loaded and how many matched.",
   flag: "Row counts, plus complete: false.",

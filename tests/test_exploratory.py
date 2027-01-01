@@ -4,6 +4,7 @@ import pytest
 from partialdata.exploratory import (
     energy_scale,
     idle_blocks,
+    later_pages,
     matches_preview,
     repeated_questions,
     sources,
@@ -56,3 +57,31 @@ def test_repeated_questions_finds_different_wording_over_the_same_rows():
     tasks = [{"task_id": "a", **same}, {"task_id": "b", **same},
              {"task_id": "c", **same, "truth": 73.0, "matched": [73]}]
     assert repeated_questions(tasks) == ["b"]
+
+
+def paged(*pages, outcome="silent"):
+    """One search call per (asset, offset, loaded, matched)."""
+    calls = [{"name": "search_work_orders", "args": {"asset": a, "offset": o},
+              "result": {"result_id": "r", "rows_loaded": n, "rows_matched": m}}
+             for a, o, n, m in pages]
+    return {"model": "m", "arm": "warn", "outcome": outcome, "calls": calls}
+
+
+@pytest.mark.parametrize(("pages", "expected"), [
+    ([("D", 0, 50, 107)], "none"),
+    ([("D", None, 50, 107), ("E", 0, 46, 46)], "none"),
+    ([("D", 0, 50, 107), ("D", 50, 50, 107)], "some"),
+    ([("D", 0, 50, 107), ("D", 50, 50, 107), ("D", 100, 7, 107)], "all"),
+    ([("D", 0, 50, 107), ("D", 0, 50, 107), ("D", 50, 50, 107)], "some"),  # a repeat adds nothing
+    ([("D", 0, 50, 64), ("D", 50, 14, 64), ("E", 0, 50, 62)], "some"),     # E is unfinished
+    ([("D", "0", 50, 64), ("D", "50", 14, 64)], "all"),                    # models send text too
+])
+def test_later_pages(pages, expected):
+    assert later_pages(paged(*pages)) == expected
+
+
+def test_later_pages_ignores_failed_searches():
+    episode = paged(("D", 0, 50, 64))
+    episode["calls"].append({"name": "search_work_orders", "args": {"asset": "Z"},
+                             "result": {"error": "no such asset"}})
+    assert later_pages(episode) == "none"

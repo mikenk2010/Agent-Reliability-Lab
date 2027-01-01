@@ -23,7 +23,7 @@ from .analyse import (
     read_episodes,
 )
 from .experiment import ROOT, STUDIES
-from .figures import draw_comparison
+from .figures import draw_comparison, draw_outcomes
 from .stats import holm, paired_difference, sign_flip_p
 
 MISLED, LARGE = "ministral-3:8b", "qwen3:14b"
@@ -157,6 +157,7 @@ def main() -> None:
         raise ValueError(f"repeat check has {len(repeat)} of {cells} episodes")
     text = report(first, second, repeat)
     (folders["no-preview"] / "comparison.md").write_text(text)
+    draw_outcomes(rates(second), ROOT / "docs" / "outcomes-no-preview.png")
     draw_comparison(rates(first), rates(second), ROOT / "docs" / "preview-comparison.png")
     print(text)
 

@@ -83,6 +83,39 @@ def _sources_table(df: pd.DataFrame) -> list[str]:
     return lines
 
 
+def later_pages(episode: dict) -> str:
+    """Which pages after the first the agent loaded: "none", "some" or "all" of them.
+
+    Needs a signal that reports row counts. Repeating a page adds nothing.
+    """
+    pages: dict[tuple, dict[int, int]] = {}
+    matched: dict[tuple, int] = {}
+    for call in episode["calls"]:
+        result = call["result"] or {}
+        if "rows_matched" not in result:
+            continue
+        args = call["args"]
+        query = tuple(str(args.get(k) or "").upper()
+                      for k in ("asset", "keyword", "date_from", "date_to"))
+        pages.setdefault(query, {})[int(args.get("offset") or 0)] = result["rows_loaded"]
+        matched[query] = result["rows_matched"]
+    if all(len(loaded) <= 1 for loaded in pages.values()):
+        return "none"
+    return "all" if all(sum(pages[q].values()) >= n for q, n in matched.items()) else "some"
+
+
+def _pages_table(df: pd.DataFrame) -> list[str]:
+    silent = df[df["outcome"] == "silent"]
+    lines = ["## Later pages loaded before a silent failure", "",
+             "\"All\" means every matching row was loaded and the wrong pages were then combined.", "",
+             "| Arm | Silent failures | None | Some | All |", "| --- | --- | --- | --- | --- |"]
+    for arm in ("counts", "flag", "warn"):
+        found = silent[silent["arm"] == arm].apply(later_pages, axis=1).value_counts()
+        lines.append(f"| {arm} | {found.sum()} | " +
+                     " | ".join(str(found.get(k, 0)) for k in ("none", "some", "all")) + " |")
+    return lines
+
+
 def _kinds_table(df: pd.DataFrame) -> list[str]:
     correct = df[df["outcome"] == "correct"].groupby(["model", "kind", "arm"]).size()
     arms = [a.name for a in CAPPED if a.name in ("flag", "warn", "gate")]
@@ -126,9 +159,10 @@ def main() -> None:
     df = read_episodes(folder)
     check_complete(df)
     parts = [["# Exploratory checks", "", "Not in the protocol; written after seeing the results."],
-             _sources_table(df), _kinds_table(df),
-             _repeats_table(df, json.loads((folder / "tasks.json").read_text())),
-             _energy_lines(pd.read_csv(folder / "power.csv"))]
+             _sources_table(df), _pages_table(df), _kinds_table(df),
+             _repeats_table(df, json.loads((folder / "tasks.json").read_text()))]
+    if (folder / "power.csv").exists():
+        parts.append(_energy_lines(pd.read_csv(folder / "power.csv")))
     text = "\n\n".join("\n".join(p) for p in parts) + "\n"
     (folder / "exploratory.md").write_text(text)
     print(text)

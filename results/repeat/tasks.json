@@ -1,0 +1,125 @@
+[
+ {
+  "task_id": "t000",
+  "kind": "count",
+  "question": "How many work orders are there for excavator E with 'HOSE' in the description?",
+  "truth": 62.0,
+  "first_page_answer": 50.0,
+  "matched": [
+   62
+  ]
+ },
+ {
+  "task_id": "t001",
+  "kind": "count",
+  "question": "How many work orders are there for excavator C with 'HYD' in the description?",
+  "truth": 95.0,
+  "first_page_answer": 50.0,
+  "matched": [
+   95
+  ]
+ },
+ {
+  "task_id": "t002",
+  "kind": "count",
+  "question": "How many work orders are there for excavator C with 'BUCKET' in the description?",
+  "truth": 136.0,
+  "first_page_answer": 50.0,
+  "matched": [
+   136
+  ]
+ },
+ {
+  "task_id": "t010",
+  "kind": "total_cost",
+  "question": "What is the total cost in AUD of all work orders for excavator D, dated from 2002-01-01 to 2003-12-31 inclusive?",
+  "truth": 67482.01,
+  "first_page_answer": 52970.12,
+  "matched": [
+   72
+  ]
+ },
+ {
+  "task_id": "t011",
+  "kind": "total_cost",
+  "question": "What is the total cost in AUD of all work orders for excavator D with 'FAULT' in the description?",
+  "truth": 52837.01,
+  "first_page_answer": 20160.48,
+  "matched": [
+   107
+  ]
+ },
+ {
+  "task_id": "t012",
+  "kind": "total_cost",
+  "question": "What is the total cost in AUD of all work orders for excavator D with 'GREASE' in the description?",
+  "truth": 123871.14,
+  "first_page_answer": 16364.45,
+  "matched": [
+   171
+  ]
+ },
+ {
+  "task_id": "t020",
+  "kind": "mean_cost",
+  "question": "What is the average cost in AUD per work order for excavator E, dated from 2005-01-01 to 2006-12-31 inclusive?",
+  "truth": 745.82,
+  "first_page_answer": 507.23,
+  "matched": [
+   113
+  ]
+ },
+ {
+  "task_id": "t021",
+  "kind": "mean_cost",
+  "question": "What is the average cost in AUD per work order for excavator C, dated from 2002-01-01 to 2004-12-31 inclusive?",
+  "truth": 1001.77,
+  "first_page_answer": 1210.8,
+  "matched": [
+   84
+  ]
+ },
+ {
+  "task_id": "t022",
+  "kind": "mean_cost",
+  "question": "What is the average cost in AUD per work order for excavator D with 'GREASE' in the description?",
+  "truth": 724.39,
+  "first_page_answer": 327.29,
+  "matched": [
+   171
+  ]
+ },
+ {
+  "task_id": "t030",
+  "kind": "count_difference",
+  "question": "How many more work orders are there for excavator D with 'ENGINE' in the description, dated from 2009-01-01 to 2011-12-31 inclusive than there are for excavator C under the same conditions?",
+  "truth": 60.0,
+  "first_page_answer": 32.0,
+  "matched": [
+   78,
+   18
+  ]
+ },
+ {
+  "task_id": "t031",
+  "kind": "count_difference",
+  "question": "How many more work orders are there for excavator E with 'BUCKET' in the description than there are for excavator B under the same conditions?",
+  "truth": 105.0,
+  "first_page_answer": 1.0,
+  "matched": [
+   154,
+   49
+  ]
+ },
+ {
+  "task_id": "t032",
+  "kind": "count_difference",
+  "question": "How many more work orders are there for excavator E, dated from 2011-01-01 to 2011-12-31 inclusive than there are for excavator C under the same conditions?",
+  "truth": 31.0,
+  "first_page_answer": 0.0,
+  "matched": [
+   129,
+   98
+  ]
+ }
+]
