@@ -99,6 +99,8 @@ warning was as accurate as refusing (34 and 33 correct) and cheaper.
 
 **Compare arms within a model, not absolute joules.** The machine idled at 26 W before the run and
 11 W after it. The figures use the mean; using either reading alone would multiply them by 0.6 to 1.4.
+An unrelated process also used about 14% of one CPU core from 02:34 until after the run ended, which
+covers the two larger models and the second idle reading.
 
 ## A flaw in the design, found by the controls
 
@@ -212,7 +214,7 @@ All five were made before the first main-run episode.
 
 | Next | Question it answers | Done when |
 | --- | --- | --- |
-| **1. Repeat without the preview** | How much of the failure, and of the harm from self-review, came from the 3-row preview? | Same questions and models with no preview, under a new protocol |
+| **1. Repeat without the preview** (next to run) | How much of the failure, and of the harm from self-review, came from the 3-row preview? | The five predictions in [its protocol](docs/protocol-no-preview.md) are scored, whichever way they fall |
 | **2. Warn and refuse together** | Does combining them beat either alone, and can the tool start with a flag and refuse only when it is ignored? | Correct answers and energy compared with `warn` and `gate` |
 | **3. Losses the tool cannot see** | Rows lost before the tool counts them produce `complete: true` on partial data. Does a cross-check against a second total catch it? | Same grid with rows dropped upstream |
 | **4. MCP wrapper** | Can an existing MCP server get the signal without changing its tools? | A proxy that adds the contract to any paginated tool, tested on two public servers |
