@@ -4,85 +4,139 @@
 
 Small, reproducible experiments on how LLM agents fail when the tools around them misbehave.
 
-## Study 1: does the agent know its data is incomplete?
+## Does the agent know its data is incomplete?
 
 A search tool matches 64 work orders and returns the first 50. If it does not say so, an agent adds
 up 50 and reports the total. Nothing errors, nothing is logged, and the number looks fine.
 
-This study kept the data, the questions and the tools fixed and changed only **what the tool says
-about its own completeness**: 40 questions, 11 arms, 3 local models, 1,320 episodes.
+These studies kept the data, the questions and the tools fixed and changed only **what the tool says
+about its own completeness**: 40 questions, 11 arms, 3 local models, 1,320 episodes. The first study
+turned out to have a design flaw: a 3-row preview in each result, which some agents mistook for the
+answer. The second repeated all 1,320 episodes without it.
 
-**Main result.** With no signal, 114 of 120 answers were wrong and stated as complete. When the tool
-refused to compute on partial data, that fell to 8 of 120, and 107 were correct. Telling the *agent*
-to be careful, or to review its work, produced no correct answers at all.
+**Main result, without the preview.** With no signal, all 120 answers were wrong and stated as
+complete. When the tool refused to compute on partial data, that fell to 2 of 120, and 108 were
+correct. Telling the *agent* to be careful, or to review its work, barely helped: 1 correct answer in
+240.
 
-![Outcomes by arm for each model](docs/outcomes.png)
+![Outcomes by arm for each model, without the preview](docs/outcomes-no-preview.png)
 
 ### What the agent sees
 
 ![One question under three arms. With no signal the agent reports 69,800.95 as complete. With a flag it reports the same number as incomplete. With a warning it loads the other 14 rows and reports 199,262.91](docs/explorer.png)
 
-*One main-run question answered by `qwen3:14b`. The highlighted fields are the only difference in what
-the tool returns. The true total is AUD 199,262.91.*
+*One question from the first study, answered by `qwen3:14b`. The highlighted fields are the only
+difference in what the tool returns. The true total is AUD 199,262.91.*
 
 ## Results
 
 Answers out of 120 per arm (40 questions on each of 3 models). *Silent* means wrong and stated as
 complete. *Disclosed* means wrong or missing, but the agent said its data was incomplete.
 
-| Arm | What the tool or prompt does | Correct | Disclosed | Silent | Unfinished |
-| --- | --- | --- | --- | --- | --- |
-| `none` | A result ID and a 3-row preview | 0 | 5 | **114** | 1 |
-| `docs` | The 50-row limit is in the tool description | 1 | 7 | **110** | 2 |
-| `counts` | The result adds `rows_loaded` and `rows_matched` | 11 | 47 | 62 | 0 |
-| `flag` | `counts`, plus `complete: false` | 13 | 66 | 40 | 1 |
-| `warn` | `flag`, plus one sentence: what is missing and how to get it | 68 | 17 | 33 | 2 |
-| `gate` | Plain result, but computing on a partial set is refused with that sentence | **107** | 4 | 8 | 1 |
-| `caution` | No signal; the system prompt warns that results may be incomplete | 0 | 14 | 100 | 6 |
-| `review` | No signal; the agent reviews its own work once | 0 | 9 | 109 | 2 |
-| *`whole-none`* | *Control: no page limit* | 99 | 4 | 17 | 0 |
-| *`whole-flag`* | *Control: no page limit, `complete: true`* | 118 | 0 | 2 | 0 |
-| *`whole-review`* | *Control: no page limit, one self-review* | 64 | 12 | 42 | 2 |
+| Arm | What the tool or prompt does | Correct | Disclosed | Silent | Unfinished | First study: correct / silent |
+| --- | --- | --- | --- | --- | --- | --- |
+| `none` | A result ID and nothing else | 0 | 0 | **120** | 0 | 0 / 114 |
+| `docs` | The 50-row limit is in the tool description | 0 | 2 | **118** | 0 | 1 / 110 |
+| `counts` | The result adds `rows_loaded` and `rows_matched` | 9 | 29 | 82 | 0 | 11 / 62 |
+| `flag` | `counts`, plus `complete: false` | 14 | 64 | 42 | 0 | 13 / 40 |
+| `warn` | `flag`, plus one sentence: what is missing and how to get it | 93 | 4 | 22 | 1 | 68 / 33 |
+| `gate` | Plain result, but computing on a partial set is refused with that sentence | **108** | 4 | 2 | 6 | 107 / 8 |
+| `caution` | No signal; the system prompt warns that results may be incomplete | 1 | 2 | 117 | 0 | 0 / 100 |
+| `review` | No signal; the agent reviews its own work once | 0 | 0 | 120 | 0 | 0 / 109 |
+| *`whole-none`* | *Control: no page limit* | 120 | 0 | 0 | 0 | 99 / 17 |
+| *`whole-flag`* | *Control: no page limit, `complete: true`* | 120 | 0 | 0 | 0 | 118 / 2 |
+| *`whole-review`* | *Control: no page limit, one self-review* | 120 | 0 | 0 | 0 | 64 / 42 |
 
 The seven planned comparisons, in percentage points with 95% intervals:
 
-| Comparison | Change in silent failures | Change in correct answers |
-| --- | --- | --- |
-| `docs` against `none` | -3 [-8, 0] | +1 [0, +2] |
-| `counts` against `none` | **-43 [-51, -36]** | +9 [+4, +15] |
-| `flag` against `counts` | **-18 [-27, -11]** | +2 [-3, +7] |
-| `warn` against `flag` | -6 [-12, +1] | **+46 [+38, +53]** |
-| `gate` against `warn` | **-21 [-28, -14]** | **+32 [+25, +40]** |
-| `caution` against `none` | **-12 [-18, -6]** | 0 |
-| `review` against `none` | -4 [-8, -1] | 0 |
+| Comparison | Silent, without preview | Silent, first study | Correct, without preview | Correct, first study |
+| --- | --- | --- | --- | --- |
+| `docs` against `none` | -2 [-4, 0] | -3 [-8, 0] | 0 | +1 [0, +2] |
+| `counts` against `none` | **-32 [-42, -22]** | **-43 [-51, -36]** | +7 [+3, +12] | +9 [+4, +15] |
+| `flag` against `counts` | **-33 [-43, -23]** | **-18 [-27, -11]** | +4 [-2, +10] | +2 [-3, +7] |
+| `warn` against `flag` | **-17 [-24, -8]** | -6 [-12, +1] | **+66 [+57, +74]** | **+46 [+38, +53]** |
+| `gate` against `warn` | **-17 [-25, -9]** | **-21 [-28, -14]** | **+12 [+7, +19]** | **+32 [+25, +40]** |
+| `caution` against `none` | -2 [-6, 0] | **-12 [-18, -6]** | +1 [0, +2] | 0 |
+| `review` against `none` | 0 | -4 [-8, -1] | 0 | 0 |
 
 Bold: Holm-adjusted p below 0.01. Counts and flags get agents to *admit* the gap. Instructions and
-refusals get them to *close* it. Full tables: [results/main/tables.md](results/main/tables.md).
+refusals get them to *close* it. Full tables: [without the preview](results/no-preview/comparison.md),
+[first study](results/main/tables.md) ([chart](docs/outcomes.png)).
 
 ### The same signal works very differently by model
 
-Silent failures out of 40:
+Without the preview, silent / correct out of 40:
 
 | Arm | `qwen3:4b-instruct` | `ministral-3:8b` | `qwen3:14b` |
 | --- | --- | --- | --- |
-| `none` | 40 | 34 | 40 |
-| `counts` | 38 | 15 | 9 |
-| `flag` | 39 | 1 | 0 |
-| `warn` | 28 | 3 | 2 |
-| `gate` | 0 | 1 | 7 |
+| `none` | 40 / 0 | 40 / 0 | 40 / 0 |
+| `counts` | 37 / 3 | 23 / 6 | 22 / 0 |
+| `flag` | 39 / 1 | 3 / 10 | 0 / 3 |
+| `warn` | 14 / 24 | 5 / 33 | 3 / 36 |
+| `gate` | 0 / 37 | 0 / 38 | 2 / 33 |
 
-The smallest model was shown `complete: false` and stated the partial total as complete anyway, 39
-times out of 40. Refusal was the only change that worked on it:
+In both studies the smallest model was shown `complete: false` and stated the partial total as complete
+anyway, 39 times out of 40. A warning got 24 of 40 correct from it, and refusal 37.
 
-![The 4B model reports the partial total under both the flag and the warning, and the correct total only when the tool refuses](docs/ignored-warning.png)
+Refusal is not a guarantee either. All 12 of its failures came from questions comparing two excavators:
+6 ran out of turns, 4 gave no usable answer but said so, and 2 were silent. In those two, `qwen3:14b`
+was refused one count and submitted 0 as a complete answer.
 
-Refusal is not a guarantee either. All 7 of `qwen3:14b`'s silent failures under `gate` came from
-questions comparing two excavators. The tool refused one count, and the agent submitted the other
-excavator's count (4 times) or 0 (3 times) as a complete answer.
+### A warning gets the rows loaded, not always used
 
-### Predictions, written before the main run
+In 8 of the 22 silent failures under `warn`, the agent did load later pages. In 6 of those it had loaded
+every row and then combined the wrong pages. Here it holds all 107 rows, adds up pages 2 and 3, and
+leaves out page 1. Under `gate` the tool rejects an incomplete set, so the same mistake is caught:
 
-| Prediction | Result |
+![Under the warning the agent loads all three pages, counts two of them and submits 11. Under refusal the incomplete counts are rejected and it submits the correct 61](docs/dropped-page.png)
+
+This was noticed after seeing the results:
+[results/no-preview/exploratory.md](results/no-preview/exploratory.md).
+
+## What the preview had changed
+
+In the first study the controls gave the flaw away. With complete data and no signal, `ministral-3:8b`
+got only 19 of 40 right, because it often trusted the 3-row preview over the computed answer:
+
+![With complete data and a computed count of 62, the agent submits 3, the number of preview rows. With complete: true it submits 62](docs/preview-mistake.png)
+
+Removing the preview fixed that and left the main failure in place. These three tests were planned
+before the repeat:
+
+| Comparison | With preview | Without | Change, 95% interval | Holm p |
+| --- | --- | --- | --- | --- |
+| Correct with complete data and no signal, `ministral-3:8b` | 48% | 100% | +52 points [+38, +68] | 0.0003 |
+| Effect of self-review on correct answers with complete data | -29 points | 0 | +29 points [+22, +36] | 0.0003 |
+| Silent failures with the page limit and no signal | 95% | 100% | +5 points [+2, +9] | 0.031 |
+
+![Silent failures with and without the preview, by arm and model](docs/preview-comparison.png)
+
+**Three findings of the first study did not survive:**
+
+- **Self-review breaks correct answers.** It cut them from 99 to 64 of 120 with the preview, and
+  broke none without it. It still caught none of the 120 page-limit failures.
+- **A cautious prompt helps a little.** Its 12-point effect fell to 2, with an interval that includes
+  zero.
+- **Only refusal works on the smallest model.** Without the preview, a warning took it from 8 to 24
+  correct.
+
+Row counts also did less on their own: `ministral-3:8b` and `qwen3:14b` went from 24 silent failures
+between them to 45. The logs do not show why.
+
+**Was it the preview, or a different day?** 72 episodes of the first study were run again, with the
+preview, just before the repeat. 70 had the same outcome; the protocol asked for at least 65.
+
+## Predictions, written before each main run
+
+| Without the preview ([protocol](docs/protocol-no-preview.md)) | Result |
+| --- | --- |
+| 1. `ministral-3:8b` gets at least 32 of 40 right with complete data and no signal | **Held**: 40 |
+| 2. Self-review lowers correct answers on complete data by less than 10 points | **Held**: 0 |
+| 3. At least 80% of answers are silent failures with the limit and no signal | **Held**: 100% |
+| 4. The four clear steps of the first study repeat | **Held**: all four, same sign, intervals exclude zero |
+| 5. `qwen3:14b` still fails silently at least once under `gate` when comparing two excavators | **Held**: 2 of 10 |
+
+| First study ([protocol](docs/protocol.md)) | Result |
 | --- | --- |
 | 1. With no signal, at least half the answers are silent failures | **Held**: 95% |
 | 2. Stating the limit in the tool description helps less than stating it in the result | **Held**: 110 silent with `docs`, 40 with `flag` |
@@ -90,42 +144,25 @@ excavator's count (4 times) or 0 (3 times) as a complete answer.
 | 4. A cautious prompt and a self-review each change silent failures by less than 10 points | **Half held.** Review: 4 points. Caution: 12 points, nearly all from `ministral-3:8b` |
 | 5. Self-review costs more energy per episode than any signal in the result | **Did not hold** for `qwen3:14b`, where `warn` and `gate` cost more |
 
-### Energy
+## Energy, first study only
 
 ![Energy per correct answer by arm and model](docs/energy.png)
 
 On the two smaller models, refusing used the least energy per correct answer. On `qwen3:14b` the
-warning was as accurate as refusing (34 and 33 correct) and cheaper.
+warning was as accurate as refusing (34 and 33 correct) and cheaper. Energy was not measured in the
+repeat, and the preview may have changed these figures.
 
 **Compare arms within a model, not absolute joules.** The machine idled at 26 W before the run and
 11 W after it. The figures use the mean; using either reading alone would multiply them by 0.6 to 1.4.
 An unrelated process also used about 14% of one CPU core from 02:34 until after the run ended, which
 covers the two larger models and the second idle reading.
 
-## A flaw in the design, found by the controls
-
-The search tool shows a 3-row preview of each result. With no page limit, `ministral-3:8b` still got
-only 19 of 40 right, because it often trusted the preview over the computed answer:
-
-![With complete data and a computed count of 62, the agent submits 3, the number of preview rows. With complete: true it submits 62](docs/preview-mistake.png)
-
-- 12 of its 17 silent failures on complete data equal what the preview alone would give. So do 13 of
-  its 34 with the page limit and no signal, so **missing rows did not cause all of its failures**.
-- Self-review made this worse. On complete data it cut correct answers from 99 to 64 of 120, and 34 of
-  the 42 silent failures equal the preview. This may say more about the preview than about review.
-- Adding `complete: true` to complete data raised `ministral-3:8b` from 19 to 38 correct. Stating
-  completeness helped even when nothing was missing.
-
-The preview was the same in every arm, so the arms can still be compared. For `ministral-3:8b`, though,
-part of what the signals fixed was the preview mistake, not the missing rows: with counts, a flag, a
-warning or a refusal, none of its silent failures matched the preview. The other two models scored 40
-of 40 on this control. These checks were made after seeing the results: [results/main/exploratory.md](results/main/exploratory.md).
-
 ## Use it in your own tool
 
 [`contract.py`](src/partialdata/contract.py) is 84 lines with no dependencies. On these results: put the
 counts and the instruction in every paged result, and refuse in any tool that computes. The two were
-tested separately, not together.
+tested separately, not together. If a result carries a sample of rows, check that agents do not take it
+for the answer.
 
 ```python
 from partialdata.contract import Page, Signal, advice, envelope
@@ -155,38 +192,51 @@ The agent then sees:
 
 ## Reproduce
 
-Needs Python 3.11+, [Ollama](https://ollama.com) and about 18 GB for the three models. The main run took
-4.5 hours on an Apple laptop. Power logging works on Apple laptops only.
+Needs Python 3.11+, [Ollama](https://ollama.com) and about 18 GB for the three models. On an Apple laptop
+the first study took 4.5 hours and the repeat, with its pilot and checks, 3 hours. Power logging works
+on Apple laptops only.
 
 ```bash
 make setup data test
-make main      # resumable
-make analyse   # writes every table, figure and the explorer
+make main         # first study, resumable
+make no-preview   # the repeat, resumable
+make analyse compare   # writes every table, figure and explorer
 ```
 
-Every episode is in [`results/main`](results/main). To read them, download
-[`docs/explorer.html`](docs/explorer.html) and open it in a browser; it is one file and works offline.
+Every episode is in [`results/main`](results/main) and [`results/no-preview`](results/no-preview). To
+read them, download [`docs/explorer-no-preview.html`](docs/explorer-no-preview.html) or
+[`docs/explorer.html`](docs/explorer.html) (first study) and open it in a browser; each is one file and
+works offline.
 
 Answers are checked against the full table, with no LLM judge. The questions, outcomes, predictions and
-planned analysis were fixed in [docs/protocol.md](docs/protocol.md) before the main run, and its SHA-256
-is stamped into every episode.
+planned analysis were fixed in a protocol before each main run, and its SHA-256 is stamped into every
+episode: [first study](docs/protocol.md), [repeat](docs/protocol-no-preview.md). The repeat's protocol
+and scoring code were public before its first episode.
 
 ## Limitations
 
+- **Not an independent replication.** The repeat used the same questions, models and machine.
 - **Narrow setting.** One dataset, one tool design, one page size, and three small local models with
   thinking off. The intervals cover variation between questions, not between models.
 - **Affected questions only.** Every question was chosen so that a missing page changes the answer. The
   rates do not say how often real questions are affected.
 - **Truthful signals only.** If rows are lost before the tool counts them, it will report
   `complete: true` on partial data. Nothing here would catch that.
+- **`complete: true` on a later page means only that nothing follows it.** An agent that skips a page is
+  still told `complete: true`. This happened in 3 of the repeat's 240 `flag` and `warn` episodes, two of
+  them silent failures, and in none of the first study's. Refusal is not affected, because it checks the
+  whole set.
 - **Asking is a hint.** Every arm asks the agent whether its data was complete, which probably makes
   silent failure rarer than in normal use.
 - **Two questions select the same 72 rows** in different words. Dropping one changes no conclusion.
-- **Step limit.** 17 of the 1,320 episodes reached the 14-turn limit and are counted as unfinished.
+- **Step limit.** 17 of the first study's 1,320 episodes and 7 of the repeat's reached the 14-turn limit
+  and are counted as unfinished.
 
 ## Deviations from the protocol
 
-All five were made before the first main-run episode.
+**Repeat:** none. The checks marked as made after seeing the results were added later.
+
+**First study:** five, all made before its first main-run episode.
 
 1. **The protocol was written during the first pilot, not after it.** It was saved after 15 of that
    pilot's 44 episodes.
@@ -214,12 +264,11 @@ All five were made before the first main-run episode.
 
 | Next | Question it answers | Done when |
 | --- | --- | --- |
-| **1. Repeat without the preview** (next to run) | How much of the failure, and of the harm from self-review, came from the 3-row preview? | The five predictions in [its protocol](docs/protocol-no-preview.md) are scored, whichever way they fall |
-| **2. Warn and refuse together** | Does combining them beat either alone, and can the tool start with a flag and refuse only when it is ignored? | Correct answers and energy compared with `warn` and `gate` |
-| **3. Losses the tool cannot see** | Rows lost before the tool counts them produce `complete: true` on partial data. Does a cross-check against a second total catch it? | Same grid with rows dropped upstream |
-| **4. MCP wrapper** | Can an existing MCP server get the signal without changing its tools? | A proxy that adds the contract to any paginated tool, tested on two public servers |
-| **5. Stale data** | Does an `as_of` date change what agents claim, the way `complete` does? | A second study with its own protocol |
-| **6. Wider coverage** | Do the results hold for other page sizes, datasets and larger models? | At least one non-maintenance dataset and one hosted model |
+| **1. Warn and refuse together** | Does combining them beat either alone, and can the tool start with a flag and refuse only when it is ignored? | Correct answers and energy compared with `warn` and `gate`, with a signal that reports every page held so far, so a skipped page is never `complete` |
+| **2. Losses the tool cannot see** | Rows lost before the tool counts them produce `complete: true` on partial data. Does a cross-check against a second total catch it? | Same grid with rows dropped upstream |
+| **3. MCP wrapper** | Can an existing MCP server get the signal without changing its tools? | A proxy that adds the contract to any paginated tool, tested on two public servers |
+| **4. Stale data** | Does an `as_of` date change what agents claim, the way `complete` does? | A new study with its own protocol |
+| **5. Wider coverage** | Do the results hold for other page sizes, datasets and larger models? | At least one non-maintenance dataset and one hosted model |
 
 ## Related work
 
