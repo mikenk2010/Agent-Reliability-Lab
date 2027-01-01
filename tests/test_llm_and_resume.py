@@ -5,7 +5,7 @@ import urllib.error
 import pytest
 
 from partialdata import experiment, llm
-from partialdata.experiment import ARMS, run_model
+from partialdata.experiment import ARMS, Study, run_model
 from partialdata.tasks import Task
 
 RAW = {"message": {"role": "assistant", "content": "hi"}, "prompt_eval_count": 7,
@@ -122,8 +122,9 @@ def test_interrupted_run_resumes_without_repeating_episodes(ollama, tmp_path, mo
     monkeypatch.setattr(experiment, "ROOT", tmp_path)
     monkeypatch.setitem(experiment.MODELS, "m:1", False)
     tasks = [Task(f"t{i}", "count", f"q{i}", 100.0, 50.0, (100,)) for i in range(2)]
-    run_model("m:1", tasks[:1], ARMS[:2], orders, tmp_path)
-    run_model("m:1", tasks, ARMS[:2], orders, tmp_path)
+    study = Study("x", "y", "none.md", has_preview=True, arms=ARMS[:2])
+    run_model("m:1", tasks[:1], study, orders, tmp_path)
+    run_model("m:1", tasks, study, orders, tmp_path)
     rows = [json.loads(x) for x in (tmp_path / "m-1.jsonl").read_text().splitlines()]
     assert [(r["task_id"], r["arm"]) for r in rows] == [
         ("t0", "none"), ("t0", "docs"), ("t1", "none"), ("t1", "docs")]

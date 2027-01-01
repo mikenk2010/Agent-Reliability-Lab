@@ -5,5 +5,5 @@ __pycache__/
 .coverage
 .DS_Store
 data/raw/
-results/cache/
+results/cache*/
 *.egg-info/

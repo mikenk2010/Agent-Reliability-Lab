@@ -16,8 +16,9 @@ PREVIEW_ROWS = 3
 OPERATIONS = ("count", "sum_cost", "mean_cost")
 _SEARCH_DOC = (
     "Search maintenance work orders. Matching rows are stored under a result_id for use with "
-    "aggregate; a short preview is returned."
+    "aggregate"
 )
+_PREVIEW_DOC = "; a short preview is returned"
 _LIMIT_DOC = (
     f" Returns at most {PAGE_LIMIT} rows per call, so larger searches need further calls with "
     f"a higher offset."
@@ -40,9 +41,10 @@ class _Held:
     rows: pd.DataFrame
 
 
-def schemas(signal: Signal, is_capped: bool) -> list[dict]:
-    """Tool definitions. Only the DOCS signal changes a description."""
-    search_doc = _SEARCH_DOC + (_LIMIT_DOC if signal is Signal.DOCS and is_capped else "")
+def schemas(signal: Signal, is_capped: bool, has_preview: bool = True) -> list[dict]:
+    """Tool definitions. Only the DOCS signal and the preview change a description."""
+    search_doc = (_SEARCH_DOC + (_PREVIEW_DOC if has_preview else "") + "."
+                  + (_LIMIT_DOC if signal is Signal.DOCS and is_capped else ""))
     text = {"type": "string"}
     search = {
         "asset": {**text, "description": "Excavator letter: A, B, C, D or E"},
@@ -152,6 +154,7 @@ class Toolbox:
     df: pd.DataFrame
     signal: Signal
     page_limit: int | None
+    has_preview: bool = True
     _held: dict[str, _Held] = field(default_factory=dict)
 
     def call(self, name: str, args: dict) -> dict:
@@ -172,12 +175,15 @@ class Toolbox:
         page = Page(query.key, offset, len(rows), len(matches))
         result_id = f"r{len(self._held) + 1}"
         self._held[result_id] = _Held(page, rows)
+        result = {"result_id": result_id, **envelope(page, self.signal)}
+        if not self.has_preview:
+            return result
         preview = [
             {"date": r.date.date().isoformat(), "asset": r.asset,
              "description": r.description, "cost": r.cost}
             for r in rows.head(PREVIEW_ROWS).itertuples()
         ]
-        return {"result_id": result_id, **envelope(page, self.signal), "preview": preview}
+        return {**result, "preview": preview}
 
     def _aggregate(self, args: dict) -> dict:
         ids = _parse_ids(args)
