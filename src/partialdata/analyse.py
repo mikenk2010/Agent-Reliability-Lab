@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from .experiment import ARMS, CAPPED, MODELS, ROOT
+from .experiment import ARMS, CAPPED, MODELS, ROOT, Arm
 from .figures import draw_energy, draw_outcomes
 from .stats import Estimate, holm, paired_difference, ratio, sign_flip_p, wilson
 
@@ -28,14 +28,14 @@ def read_episodes(folder: Path) -> pd.DataFrame:
     return df
 
 
-def check_complete(df: pd.DataFrame) -> None:
+def check_complete(df: pd.DataFrame, arms: tuple[Arm, ...] = ARMS) -> None:
     """Refuse to analyse a grid with holes: a partial set must not look whole."""
     sizes = df.groupby(["model", "arm"])["task_id"].nunique().unstack(fill_value=0)
     expected = df["task_id"].nunique()
     absent = set(MODELS) - set(sizes.index)
     if absent:
         raise ValueError(f"incomplete grid, no episodes for {', '.join(sorted(absent))}")
-    if set(sizes.columns) != {a.name for a in ARMS} or (sizes != expected).any(axis=None):
+    if set(sizes.columns) != {a.name for a in arms} or (sizes != expected).any(axis=None):
         raise ValueError(f"incomplete grid, expected {expected} tasks everywhere:\n{sizes}")
 
 

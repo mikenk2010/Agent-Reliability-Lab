@@ -1,0 +1,43 @@
+[
+ {
+  "task_id": "q000",
+  "kind": "count",
+  "question": "How many work orders are there for excavator E with 'BUCKET' in the description?",
+  "truth": 154.0,
+  "first_page_answer": 50.0,
+  "matched": [
+   154
+  ]
+ },
+ {
+  "task_id": "q001",
+  "kind": "total_cost",
+  "question": "What is the total cost in AUD of all work orders for excavator E with 'HOSE' in the description?",
+  "truth": 69812.11,
+  "first_page_answer": 44232.95,
+  "matched": [
+   62
+  ]
+ },
+ {
+  "task_id": "q002",
+  "kind": "mean_cost",
+  "question": "What is the average cost in AUD per work order for excavator D with 'BUCKET' in the description?",
+  "truth": 2669.99,
+  "first_page_answer": 1823.39,
+  "matched": [
+   155
+  ]
+ },
+ {
+  "task_id": "q003",
+  "kind": "count_difference",
+  "question": "How many more work orders are there for excavator C with 'REPLACE' in the description, dated from 2005-01-01 to 2007-12-31 inclusive than there are for excavator B under the same conditions?",
+  "truth": 111.0,
+  "first_page_answer": 49.0,
+  "matched": [
+   112,
+   1
+  ]
+ }
+]

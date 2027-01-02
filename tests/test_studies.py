@@ -56,10 +56,10 @@ def test_repeat_check_bypasses_the_saved_replies_and_covers_every_kind():
 def test_episode_is_run_without_a_preview(orders, monkeypatch):
     seen = {}
 
-    def fake_run(question, client, toolbox, tools, prompting):
+    def fake_run(question, client, toolbox, tools, prompting, max_steps):
         seen.update(box=toolbox, tools=tools)
         return experiment.Episode(None, 1, 0.0, 0, 0, (), 0, 0)
     monkeypatch.setattr(experiment, "run", fake_run)
     task = Task("t0", "count", "q", 100.0, 50.0, (100,))
-    experiment.run_one(task, ARMS[0], None, orders, has_preview=False)
+    experiment.run_one(task, ARMS[0], None, orders, STUDIES["no-preview"])
     assert seen["box"].has_preview is False and "preview" not in json.dumps(seen["tools"])

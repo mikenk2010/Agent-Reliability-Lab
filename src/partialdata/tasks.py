@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import random
+from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass
 
 import pandas as pd
@@ -93,26 +94,41 @@ def _is_usable(truth: float, first_page: float, matched: tuple[int, ...]) -> boo
             and abs(first_page - truth) >= MIN_RELATIVE_ERROR * abs(truth))
 
 
-def generate(df: pd.DataFrame, per_kind: int, seed: int, prefix: str = "t",
-             exclude: frozenset[str] = frozenset()) -> list[Task]:
-    """`per_kind` tasks of each kind, all affected by a 50-row page limit."""
+def _largest_search(task: Task) -> tuple[str, int]:
+    """Equal for two tasks of one kind whose larger search selects the same rows."""
+    return task.kind, max(task.matched)
+
+
+def generate(df: pd.DataFrame, per_kind: int | Mapping[str, int], seed: int, prefix: str = "t",
+             exclude: frozenset[str] = frozenset(),
+             distinct_from: Sequence[Task] | None = None) -> list[Task]:
+    """`per_kind` tasks of each kind, all affected by a 50-row page limit.
+
+    With `distinct_from`, no new task repeats the larger search of another task of its kind,
+    whether that task is new or one of those given.
+    """
+    wanted = per_kind if isinstance(per_kind, Mapping) else dict.fromkeys(KINDS, per_kind)
     rng = random.Random(seed)
-    seen = set(exclude)
+    seen = set(exclude) | {t.question for t in distinct_from or ()}
+    searched = {_largest_search(t) for t in distinct_from or ()}
     tasks: list[Task] = []
     for kind in KINDS:
         made = 0
         for _ in range(20_000):
-            if made == per_kind:
+            if made == wanted[kind]:
                 break
             q = _random_query(rng)
             question, truth, first_page, matched = (
                 _difference(df, q, rng) if kind == "count_difference" else _single(df, kind, q))
             if question in seen or not _is_usable(truth, first_page, matched):
                 continue
+            task = Task(f"{prefix}{len(tasks):03d}", kind, question, truth, first_page, matched)
+            if distinct_from is not None and _largest_search(task) in searched:
+                continue
             seen.add(question)
-            tasks.append(Task(f"{prefix}{len(tasks):03d}", kind, question, truth,
-                              first_page, matched))
+            searched.add(_largest_search(task))
+            tasks.append(task)
             made += 1
-        if made < per_kind:
+        if made < wanted[kind]:
             raise RuntimeError(f"only {made} usable tasks of kind {kind}")
     return tasks
