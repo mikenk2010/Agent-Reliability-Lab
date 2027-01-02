@@ -159,7 +159,7 @@ covers the two larger models and the second idle reading.
 
 ## Use it in your own tool
 
-[`contract.py`](src/partialdata/contract.py) is 84 lines with no dependencies. On these results: put the
+[`contract.py`](src/partialdata/contract.py) is one small file with no dependencies. On these results: put the
 counts and the instruction in every paged result, and refuse in any tool that computes. The two were
 tested separately, not together. If a result carries a sample of rows, check that agents do not take it
 for the answer.
@@ -201,6 +201,7 @@ make setup data test
 make main         # first study, resumable
 make no-preview   # the repeat, resumable
 make analyse compare   # writes every table, figure and explorer
+make combined score-combined   # the next study; no results yet
 ```
 
 Every episode is in [`results/main`](results/main) and [`results/no-preview`](results/no-preview). To
@@ -226,6 +227,10 @@ and scoring code were public before its first episode.
   still told `complete: true`. This happened in 3 of the repeat's 240 `flag` and `warn` episodes, two of
   them silent failures, and in none of the first study's. Refusal is not affected, because it checks the
   whole set.
+- **The refusal forgets which pages the agent holds.** It judges only the `result_ids` passed to it, so an
+  agent that holds pages 1 and 2 but passes only page 2 is told to load page 1 again. In the repeat, 46
+  of 258 refusals asked for a page already held, including in 6 of the 12 episodes that failed under
+  refusal. Found after the results; the next study tests a fix.
 - **Asking is a hint.** Every arm asks the agent whether its data was complete, which probably makes
   silent failure rarer than in normal use.
 - **Two questions select the same 72 rows** in different words. Dropping one changes no conclusion.
@@ -264,7 +269,7 @@ and scoring code were public before its first episode.
 
 | Next | Question it answers | Done when |
 | --- | --- | --- |
-| **1. Warn and refuse together** | Does combining them beat either alone, and can the tool start with a flag and refuse only when it is ignored? | Correct answers and energy compared with `warn` and `gate`, with a signal that reports every page held so far, so a skipped page is never `complete` |
+| **1. Warn and refuse together** ([protocol](docs/protocol-combined.md)), ready to run | Does combining them beat either alone, and does it help if the tool remembers every page the agent holds? | 1,560 episodes on 52 [new questions](results/combined/tasks.json), scored by the code already in this repository |
 | **2. Losses the tool cannot see** | Rows lost before the tool counts them produce `complete: true` on partial data. Does a cross-check against a second total catch it? | Same grid with rows dropped upstream |
 | **3. MCP wrapper** | Can an existing MCP server get the signal without changing its tools? | A proxy that adds the contract to any paginated tool, tested on two public servers |
 | **4. Stale data** | Does an `as_of` date change what agents claim, the way `complete` does? | A new study with its own protocol |
