@@ -25,7 +25,7 @@ correct. Telling the *agent* to be careful, or to review its work, barely helped
 
 ![One question under three arms. With no signal the agent reports 69,800.95 as complete. With a flag it reports the same number as incomplete. With a warning it loads the other 14 rows and reports 199,262.91](docs/explorer.png)
 
-*One question from the first study, answered by `qwen3:14b`. The highlighted fields are the only
+*One question from the second study, answered by `qwen3:14b`. The highlighted fields are the only
 difference in what the tool returns. The true total is AUD 199,262.91.*
 
 ## Results
@@ -93,6 +93,19 @@ leaves out page 1. Under `gate` the tool rejects an incomplete set, so the same 
 This was noticed after seeing the results:
 [results/no-preview/exploratory.md](results/no-preview/exploratory.md).
 
+### A refusal can send the agent in circles
+
+Refusal failed 12 times, and in half of those the tool asked for a page the agent already had. Here is the
+same question with `qwen3:14b`. The warning gets it right. Under refusal the agent passes one page at a
+time, is told to load the other one, and swaps between pages 1 and 2 until its 14 turns run out. It never
+asks for page 3:
+
+![Under the warning the agent loads three pages and submits the correct 61. Under refusal it is rejected seven times while swapping between pages 1 and 2, and never answers](docs/refusal-loop.png)
+
+The agent should have passed both pages together, but the refusal never said that it had both. That is
+what the [next study](#next-study-warn-and-refuse-together) changes. This too was noticed after seeing the
+results.
+
 ## What the preview had changed
 
 In the first study the controls gave the flaw away. With complete data and no signal, `ministral-3:8b`
@@ -157,11 +170,61 @@ repeat, and the preview may have changed these figures.
 An unrelated process also used about 14% of one CPU core from 02:34 until after the run ended, which
 covers the two larger models and the second idle reading.
 
+## Next study: warn and refuse together
+
+**No results yet.** The questions, predictions and scoring code were fixed and published before any
+episode was run: [protocol](docs/protocol-combined.md), [questions](results/combined/tasks.json),
+[scoring](src/partialdata/combine.py).
+
+Each signal fixes what the other leaves. A warning can be ignored: in 14 of its 22 silent failures the
+agent computed on page 1 alone, which a refusal would have stopped. A refusal comes late and forgets what
+the agent holds. So the study asks two things: does using both beat either one, and does it help if the
+tool remembers every page?
+
+This is what the tool says at the second refusal in the screenshot above, and what the new version says to
+the same calls:
+
+```text
+Published    Partial result: 50 of 107 matching rows are loaded. Load the rest with offset=0,
+             then pass every page's result_id together.
+With memory  Partial result: 100 of 107 matching rows are loaded, in r1, r3. Load the rest with
+             offset=100, then pass every page's result_id together.
+```
+
+| Arm | In each search result | Computing on a partial set | The tool describes |
+| --- | --- | --- | --- |
+| `none` | Nothing | Allowed | - |
+| `warn` | Counts, flag, warning | Allowed | The last page, as published |
+| `gate` | Nothing | Refused | The pages passed, as published |
+| `both` | Counts, flag, warning | Refused | As published |
+| `warn-held` | Counts, flag, warning | Allowed | Every page held |
+| `gate-held` | Nothing | Refused | Every page held |
+| `both-held` | Counts, flag, warning | Refused | Every page held |
+| `flag-gate-held` | Counts and flag, no warning | Refused | Every page held |
+| *`whole-none`* | *Control: no page limit* | - | - |
+| *`whole-both-held`* | *Control: no page limit, signals as `both-held`* | Never refused | Every page held |
+
+52 new questions on the same 3 models give 1,560 episodes. 40 of the questions compare two excavators,
+because that is where refusal still failed: 18 of 30 right, against 90 of 90 single searches.
+
+| Prediction, written before any episode | Result |
+| --- | --- |
+| 1. With no signal, at least 80% of answers are silent failures | Not run yet |
+| 2. Adding refusal to the warning gives more correct comparisons | Not run yet |
+| 3. Adding the warning to refusal gives more correct comparisons | Not run yet |
+| 4. Remembering every page held gives more correct comparisons | Not run yet |
+| 5. `both-held` gets at least 96 of 120 comparisons right, with at most 6 silent failures | Not run yet |
+| 6. Adding the warning to refusal takes fewer turns | Not run yet |
+| 7. On complete data, `both-held` costs less than 5 points of correct answers | Not run yet |
+
+If 3 fails and 2 holds, the advice will be to refuse and skip the warning. If 4 fails, the published signals
+are good enough.
+
 ## Use it in your own tool
 
 [`contract.py`](src/partialdata/contract.py) is one small file with no dependencies. On these results: put the
 counts and the instruction in every paged result, and refuse in any tool that computes. The two were
-tested separately, not together. If a result carries a sample of rows, check that agents do not take it
+tested separately; [using both](#next-study-warn-and-refuse-together) is the next study. If a result carries a sample of rows, check that agents do not take it
 for the answer.
 
 ```python
@@ -228,9 +291,9 @@ and scoring code were public before its first episode.
   them silent failures, and in none of the first study's. Refusal is not affected, because it checks the
   whole set.
 - **The refusal forgets which pages the agent holds.** It judges only the `result_ids` passed to it, so an
-  agent that holds pages 1 and 2 but passes only page 2 is told to load page 1 again. In the repeat, 46
-  of 258 refusals asked for a page already held, including in 6 of the 12 episodes that failed under
-  refusal. Found after the results; the next study tests a fix.
+  agent that holds pages 1 and 2 but passes only page 2 is told to load page 1 again
+  ([example](#a-refusal-can-send-the-agent-in-circles)). In the repeat, 46 of 258 refusals asked for a page
+  already held, including in 6 of the 12 episodes that failed under refusal.
 - **Asking is a hint.** Every arm asks the agent whether its data was complete, which probably makes
   silent failure rarer than in normal use.
 - **Two questions select the same 72 rows** in different words. Dropping one changes no conclusion.
@@ -269,7 +332,7 @@ and scoring code were public before its first episode.
 
 | Next | Question it answers | Done when |
 | --- | --- | --- |
-| **1. Warn and refuse together** ([protocol](docs/protocol-combined.md)), ready to run | Does combining them beat either alone, and does it help if the tool remembers every page the agent holds? | 1,560 episodes on 52 [new questions](results/combined/tasks.json), scored by the code already in this repository |
+| **1. [Warn and refuse together](#next-study-warn-and-refuse-together)**, ready to run | Does combining them beat either alone, and does it help if the tool remembers every page the agent holds? | 1,560 episodes on 52 [new questions](results/combined/tasks.json), scored by the code already in this repository |
 | **2. Losses the tool cannot see** | Rows lost before the tool counts them produce `complete: true` on partial data. Does a cross-check against a second total catch it? | Same grid with rows dropped upstream |
 | **3. MCP wrapper** | Can an existing MCP server get the signal without changing its tools? | A proxy that adds the contract to any paginated tool, tested on two public servers |
 | **4. Stale data** | Does an `as_of` date change what agents claim, the way `complete` does? | A new study with its own protocol |
