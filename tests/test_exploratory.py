@@ -7,6 +7,7 @@ from partialdata.exploratory import (
     later_pages,
     matches_preview,
     repeated_questions,
+    sent_back,
     sources,
 )
 
@@ -85,3 +86,28 @@ def test_later_pages_ignores_failed_searches():
     episode["calls"].append({"name": "search_work_orders", "args": {"asset": "Z"},
                              "result": {"error": "no such asset"}})
     assert later_pages(episode) == "none"
+
+
+def refusal(ids, offset):
+    return {"name": "aggregate", "args": {"result_ids": ids, "operation": "count"},
+            "result": {"error": f"Partial result: 50 of 107 matching rows are loaded. "
+                                f"Load the rest with offset={offset}, then pass every page's "
+                                f"result_id together."}}
+
+
+def loaded(result_id, asset, offset):
+    return {"name": "search_work_orders", "args": {"asset": asset, "offset": offset},
+            "result": {"result_id": result_id}}
+
+
+def test_sent_back_counts_only_refusals_for_a_page_already_held():
+    calls = [loaded("r1", "D", 0), loaded("r2", "E", 0), refusal(["r1"], 50),
+             loaded("r3", "D", 50), refusal(["r3"], 0),        # page 1 is r1
+             refusal('["r1", "r3"]', 100), refusal(["r2"], 50)]  # D's page 2 is not E's
+    assert sent_back({"calls": calls}) == (4, 1)
+
+
+def test_sent_back_ignores_other_errors():
+    other = {"name": "aggregate", "args": {"result_ids": ["r9"]},
+             "result": {"error": "unknown result_id r9"}}
+    assert sent_back({"calls": [other]}) == (0, 0)

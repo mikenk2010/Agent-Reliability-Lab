@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 from pathlib import Path
 
 import pandas as pd
@@ -11,6 +12,9 @@ import pandas as pd
 from .analyse import active_watts, check_complete, contrasts, read_episodes
 from .experiment import ARMS, CAPPED, MODELS, ROOT
 from .tasks import KINDS, is_close
+from .tools import parse_ids, parse_offset, parse_query
+
+_MISSING = re.compile(r"Load the rest with offset=(\d+)")
 
 
 def matches_preview(episode: dict) -> bool:
@@ -116,6 +120,36 @@ def _pages_table(df: pd.DataFrame) -> list[str]:
     return lines
 
 
+def sent_back(episode: dict) -> tuple[int, int]:
+    """(refusals, refusals that asked for a page the agent had already loaded).
+
+    The refusal judges only the result_ids passed to it, so it cannot tell the two apart.
+    """
+    held: dict[str, tuple[str, int]] = {}
+    refused = repeated = 0
+    for call in episode["calls"]:
+        result, args = call["result"] or {}, call["args"]
+        if "result_id" in result:
+            held[result["result_id"]] = (parse_query(args).key, parse_offset(args))
+        missing = _MISSING.search(str(result.get("error")))
+        if missing:
+            refused += 1
+            queries = {held[i][0] for i in parse_ids(args)}
+            repeated += any((q, int(missing.group(1))) in held.values() for q in queries)
+    return refused, repeated
+
+
+def _refusals_table(df: pd.DataFrame) -> list[str]:
+    gate = df[df["arm"] == "gate"]
+    counts = pd.DataFrame(list(gate.apply(sent_back, axis=1)), index=gate.index,
+                          columns=["refused", "repeated"])
+    was_hit, failed = counts["repeated"] > 0, gate["outcome"] != "correct"
+    return ["## Refusals that asked for a page the agent already held", "",
+            f"- Refusals: {counts['repeated'].sum()} of {counts['refused'].sum()}",
+            f"- Episodes with at least one: {was_hit.sum()} of {len(gate)}",
+            f"- Failed episodes with at least one: {(was_hit & failed).sum()} of {failed.sum()}"]
+
+
 def _kinds_table(df: pd.DataFrame) -> list[str]:
     correct = df[df["outcome"] == "correct"].groupby(["model", "kind", "arm"]).size()
     arms = [a.name for a in CAPPED if a.name in ("flag", "warn", "gate")]
@@ -159,7 +193,7 @@ def main() -> None:
     df = read_episodes(folder)
     check_complete(df)
     parts = [["# Exploratory checks", "", "Not in the protocol; written after seeing the results."],
-             _sources_table(df), _pages_table(df), _kinds_table(df),
+             _sources_table(df), _pages_table(df), _refusals_table(df), _kinds_table(df),
              _repeats_table(df, json.loads((folder / "tasks.json").read_text()))]
     if (folder / "power.csv").exists():
         parts.append(_energy_lines(pd.read_csv(folder / "power.csv")))

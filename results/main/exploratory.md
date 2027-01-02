@@ -30,6 +30,12 @@ Each cell: equal to page 1 / equal to the 3-row preview / other.
 | flag | 40 | 39 | 0 | 1 |
 | warn | 33 | 29 | 3 | 1 |
 
+## Refusals that asked for a page the agent already held
+
+- Refusals: 26 of 240
+- Episodes with at least one: 12 of 120
+- Failed episodes with at least one: 5 of 13
+
 ## Correct answers by question type, of 10 each
 
 | Model | Question type | flag | warn | gate |
