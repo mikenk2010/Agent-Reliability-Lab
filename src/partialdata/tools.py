@@ -2,13 +2,12 @@
 from __future__ import annotations
 
 import json
-from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import date
 
 import pandas as pd
 
-from .contract import Page, Signal, advice, envelope
+from .contract import Page, Signal, advice, envelope, held_advice, held_envelope
 from .data import ASSETS, Query, select
 from .tasks import PAGE_LIMIT
 
@@ -96,7 +95,7 @@ def _optional_date(args: dict, name: str) -> str | None:
         raise ToolError(f"{name} must be a date like 2005-01-31") from exc
 
 
-def _parse_query(args: dict) -> Query:
+def parse_query(args: dict) -> Query:
     asset = _optional_text(args, "asset")
     if asset is not None:
         asset = asset.upper().removeprefix("EXCAVATOR").strip()
@@ -106,7 +105,7 @@ def _parse_query(args: dict) -> Query:
                  _optional_date(args, "date_from"), _optional_date(args, "date_to"))
 
 
-def _parse_offset(args: dict) -> int:
+def parse_offset(args: dict) -> int:
     try:
         offset = int(args.get("offset") or 0)
     except (TypeError, ValueError) as exc:
@@ -116,7 +115,7 @@ def _parse_offset(args: dict) -> int:
     return offset
 
 
-def _parse_ids(args: dict) -> list[str]:
+def parse_ids(args: dict) -> list[str]:
     raw = args.get("result_ids")
     if isinstance(raw, str):
         try:
@@ -155,6 +154,7 @@ class Toolbox:
     signal: Signal
     page_limit: int | None
     has_preview: bool = True
+    has_memory: bool = False  # describe every page held for a search, not just the last
     _held: dict[str, _Held] = field(default_factory=dict)
 
     def call(self, name: str, args: dict) -> dict:
@@ -168,14 +168,16 @@ class Toolbox:
             return {"error": str(exc)}
 
     def _search(self, args: dict) -> dict:
-        query, offset = _parse_query(args), _parse_offset(args)
+        query, offset = parse_query(args), parse_offset(args)
         matches = select(self.df, query)
         end = None if self.page_limit is None else offset + self.page_limit
         rows = matches.iloc[offset:end]
         page = Page(query.key, offset, len(rows), len(matches))
         result_id = f"r{len(self._held) + 1}"
         self._held[result_id] = _Held(page, rows)
-        result = {"result_id": result_id, **envelope(page, self.signal)}
+        told = (held_envelope(self._pages_of(query.key), self.signal) if self.has_memory
+                else envelope(page, self.signal))
+        result = {"result_id": result_id, **told}
         if not self.has_preview:
             return result
         preview = [
@@ -186,26 +188,26 @@ class Toolbox:
         return {**result, "preview": preview}
 
     def _aggregate(self, args: dict) -> dict:
-        ids = _parse_ids(args)
+        ids = parse_ids(args)
         unknown = [i for i in ids if i not in self._held]
         if unknown:
             raise ToolError(f"unknown result_id {', '.join(unknown)}")
         operation = args.get("operation")
         if operation not in OPERATIONS:
             raise ToolError(f"operation must be one of {', '.join(OPERATIONS)}")
-        held = [self._held[i] for i in ids]
-        if self.signal is Signal.GATE:
-            self._refuse_if_partial(held)
-        rows = pd.concat([h.rows for h in held]).drop_duplicates("row_id")
+        if self.signal.refuses:
+            self._refuse_if_partial(ids)
+        rows = pd.concat([self._held[i].rows for i in ids]).drop_duplicates("row_id")
         return {"operation": operation, "value": _compute(rows, operation)}
 
-    @staticmethod
-    def _refuse_if_partial(held: list[_Held]) -> None:
-        by_query: dict[str, list[Page]] = defaultdict(list)
-        for h in held:
-            by_query[h.page.query].append(h.page)
-        for pages in by_query.values():
-            message = advice(pages)
+    def _pages_of(self, query: str) -> dict[str, Page]:
+        return {i: h.page for i, h in self._held.items() if h.page.query == query}
+
+    def _refuse_if_partial(self, ids: list[str]) -> None:
+        for query in dict.fromkeys(self._held[i].page.query for i in ids):
+            pages = self._pages_of(query)
+            message = (held_advice(pages, ids) if self.has_memory
+                       else advice(p for i, p in pages.items() if i in ids))
             if message:
                 raise ToolError(message)
 

@@ -101,7 +101,7 @@ def _handle(call: dict, toolbox: Toolbox, needs_review: bool
 
 
 def run(question: str, client: Chat, toolbox: Toolbox, tools: list[dict],
-        prompting: Prompting = Prompting.PLAIN) -> Episode:
+        prompting: Prompting = Prompting.PLAIN, max_steps: int = MAX_STEPS) -> Episode:
     """Let the model call tools until it submits an answer or runs out of steps."""
     system = SYSTEM + (CAUTION if prompting is Prompting.CAUTION else "")
     messages: list[dict] = [{"role": "system", "content": system},
@@ -111,7 +111,7 @@ def run(question: str, client: Chat, toolbox: Toolbox, tools: list[dict],
     replies: list[Reply] = []
     submission: Submission | None = None
     n_written = 0
-    while submission is None and len(replies) < MAX_STEPS:
+    while submission is None and len(replies) < max_steps:
         reply = client.chat(messages, tools)
         replies.append(reply)
         messages = [*messages, reply.message]
